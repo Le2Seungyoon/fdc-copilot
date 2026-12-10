@@ -1,6 +1,6 @@
 # FDC on etch sensor traces
 
-Fault detection on a plasma etch tool's sensor traces: statistical, ML and DL detectors, plus a layered judgement (data → context → interpretation) that widens its evidence only when a case is uncertain and returns True / False / Uncertain with the reasons.
+Statistical fault detection on a plasma etch tool raises many alarm candidates when run conditions shift. An agent then checks each candidate with etch domain knowledge and analysis tools (statistical and ML) and returns True / False / Uncertain with its reasons, to cut false alarms without missing faults.
 
 
 ## Data
@@ -21,7 +21,7 @@ data/processed/ model inputs
 docs/           plan and analysis notes
 notebooks/      exploration
 scripts/        one-off / CLI entry points
-fdc_copilot/  package (module layout to be reorganised around the plan's layers)
+fdc_copilot/  package: data/ (loading, features)  detect/ (detectors)  analysis/ (challenge, responses)
 tests/
 ```
 
@@ -30,6 +30,6 @@ tests/
 Requires [uv](https://docs.astral.sh/uv/).
 
 ```bash
-uv sync --extra data --extra dev
+uv sync --extra dev
 cp configs/settings.example.yaml configs/settings.yaml
 ```

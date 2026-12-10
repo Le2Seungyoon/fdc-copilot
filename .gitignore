@@ -27,6 +27,7 @@ wandb/
 # OS
 .DS_Store
 Thumbs.db
+.superpowers/
 
 # Working notes (kept local)
 docs/superpowers/
