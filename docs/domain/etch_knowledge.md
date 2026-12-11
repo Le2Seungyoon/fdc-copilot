@@ -1,6 +1,8 @@
 # 식각 공정 지식 (agent 지식의 원천)
 
 > **이 문서의 해석은 가설이다.** 센서 의미는 TCP 플라즈마 식각 장비에 대한 일반 지식이다. 보상 루프는 이 데이터에서 본 반응 패턴으로 세운 가설이다. 수치 근거는 [fault 반응 분석](../analysis/fault_responses.md)(`uv run python scripts/fault_responses.py`로 다시 만든다)에서 인용한다.
+>
+> **agent가 읽는 문서다.** 개별 wafer 이름과 wafer별 결과는 쓰지 않는다. 아래 계통별 횟수는 아직 fault 21건 전체로 센 값이다. 데이터 분할이 정해지면 학습 쪽 fault만으로 다시 세어 바꿔야 한다. 평가 fault로 만든 지식은 평가 점수를 부풀린다.
 
 장비: LAM 9600 TCP metal etcher, 주 식각 step 4·5. fault는 설정값을 일부러 바꾼 실험 fault다.
 
@@ -49,7 +51,7 @@
 
 - **무엇을 바꾸면:** RF Btm Pwr(바이어스 전력)
 - **무엇이 움직이나 (관찰):** RF Load가 반응하지만, Pressure와 Vat Valve도 비슷하게 반응한다.
-- **근거:** RF fault 4건에서 Pressure 3/4, Vat Valve 2/4, RF Load 2/4, RF Impedance 1/4. l3122(RF +8)는 BCl3 Flow가 1위였다. l3320(RF −12)은 같은 회차 기준으로도 탐지되지 않았다.
+- **근거:** RF fault 4건에서 Pressure 3/4, Vat Valve 2/4, RF Load 2/4, RF Impedance 1/4.
 - **판정에 쓰는 법:** RF 계통은 압력·유량 계통과 겹친다. Vat Valve·Pressure 반응에 RF Load나 RF Impedance가 함께 보이면 RF 가능성을 함께 올리고, 하나로 가리기 어려우면 Uncertain으로 남긴다.
 
 ### 2.4 He 냉각: 보상되지 않는다
@@ -69,8 +71,3 @@
 - Endpt A는 회차 사이에 최대 3배 넘게 차이가 난다(OES 창 오염, 챔버 상태 변화로 추정). Pressure와 TCP Load는 33회차만 높다.
 - **조건 변화와 fault를 가르는 법:** 같은 회차의 최근 wafer들이 **같은 방향으로 함께** 이동했으면 조건 변화(False 쪽)다. 최근 wafer는 기준 근처에 있는데 이 wafer만 벗어났고, 그 반응이 §2의 보상 루프 하나와 맞으면 fault(True 쪽)다.
 - 최근 wafer 비교에는 라벨과 앞서 내린 판정을 쓰지 않는다.
-
-## 4. 탐지되지 않은 fault (같은 회차 기준)
-
-- l3121 Cl2 +5: 압력 루프 패턴(Pressure, Vat Valve)은 보이지만 한계를 넘지 못했다.
-- l3320 RF −12: RF 계통의 약한 서명(§2.3)과 일치한다.
