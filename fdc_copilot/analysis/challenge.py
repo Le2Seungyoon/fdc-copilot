@@ -4,6 +4,7 @@
 2. Controller compensation: the faulted variable is rarely the top contributor.
 """
 
+from collections import Counter
 from dataclasses import dataclass
 
 import numpy as np
@@ -80,3 +81,31 @@ def top1_cause_hits(ws: list[Wafer]) -> dict[str, int]:
             for kind in hits:
                 hits[kind] += ranks[kind][0] == FAMILY_VARIABLE[w.family]
     return hits
+
+
+def response_table(ws: list[Wafer], top: int = 3) -> list[dict]:
+    """Per fault: which sensors moved most, against a same-run normal baseline."""
+    normals, _ = _split(ws)
+    rows = []
+    for e in EXPERIMENTS:
+        m = PCAMonitor().fit(normals[e])
+        for w in (w for w in ws if w.experiment == e and w.fault):
+            x = summary_matrix([w])[0]
+            ranks = variable_ranks(m, x)
+            rows.append({
+                "wafer": w.name,
+                "fault": w.fault,
+                "family": w.family,
+                "detected": bool(m.alarm(x)[0]),
+                "top_z": ranks["z"][:top],
+                "top_spe": ranks["spe"][:top],
+                "faulted_rank_z": ranks["z"].index(FAMILY_VARIABLE[w.family]) + 1,
+            })
+    return rows
+
+
+def family_responders(rows: list[dict]) -> dict[str, Counter]:
+    out: dict[str, Counter] = {}
+    for r in rows:
+        out.setdefault(r["family"], Counter()).update(r["top_z"])
+    return out
