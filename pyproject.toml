@@ -10,6 +10,7 @@ dependencies = [
     "pyyaml>=6",
     "scikit-learn>=1.5",
     "pyod>=2",
+    "wandb>=0.18",
 ]
 
 [project.optional-dependencies]
