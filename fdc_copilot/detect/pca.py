@@ -3,6 +3,13 @@
 import numpy as np
 
 
+def safe_scale(mean: np.ndarray, std: np.ndarray) -> np.ndarray:
+    """Standard deviation with near-constant features set to 1 (no division blow-up)."""
+    scale = np.array(std, dtype=float)
+    scale[scale < 1e-6 * np.abs(mean) + 1e-9] = 1.0
+    return scale
+
+
 class PCAMonitor:
     """Fit on normal wafers; alarm when T2 or SPE exceeds its control limit.
 
@@ -34,9 +41,7 @@ class PCAMonitor:
 
     def _fit_model(self, X: np.ndarray) -> None:
         self.mean_ = X.mean(0)
-        scale = X.std(0)
-        scale[scale < 1e-6 * np.abs(self.mean_) + 1e-9] = 1.0
-        self.scale_ = scale
+        self.scale_ = safe_scale(self.mean_, X.std(0))
         _, sv, vt = np.linalg.svd((X - self.mean_) / self.scale_, full_matrices=False)
         lam = sv**2 / (len(X) - 1)
         self.k_ = int(np.searchsorted(np.cumsum(lam) / lam.sum(), self.var_explained) + 1)
@@ -51,6 +56,11 @@ class PCAMonitor:
         t = z @ self.components_
         resid = z - t @ self.components_.T
         return (t**2 / self.eigenvalues_).sum(1), (resid**2).sum(1)
+
+    def score(self, X: np.ndarray) -> np.ndarray:
+        """Ratio to the control limit: max(T2 / T2 limit, SPE / SPE limit); > 1 is an alarm."""
+        t2, spe = self.stats(X)
+        return np.maximum(t2 / self.t2_limit_, spe / self.spe_limit_)
 
     def alarm(self, X: np.ndarray) -> np.ndarray:
         t2, spe = self.stats(X)
