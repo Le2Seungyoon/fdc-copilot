@@ -1,0 +1,56 @@
+"""PyOD one-class detectors behind the Detector protocol, used to scan general ML techniques.
+
+Limits come from out-of-fold scores: with fewer wafers than features, in-sample scores
+(kNN distance to itself, etc.) are optimistic and would make the limit too tight.
+"""
+
+from collections.abc import Callable
+
+import numpy as np
+from pyod.models.ecod import ECOD
+from pyod.models.iforest import IForest
+from pyod.models.knn import KNN
+from pyod.models.lof import LOF
+from pyod.models.ocsvm import OCSVM
+from sklearn.model_selection import KFold
+
+from fdc_copilot.detect.pca import safe_scale
+
+
+class PyODDetector:
+    def __init__(self, name: str, make: Callable, quantile: float = 0.99, n_splits: int = 5):
+        self.name = name
+        self.make = make
+        self.quantile = quantile
+        self.n_splits = n_splits
+
+    def _standardize(self, X: np.ndarray) -> np.ndarray:
+        return (np.atleast_2d(X) - self.mean_) / self.scale_
+
+    def fit(self, reference: np.ndarray, calib: np.ndarray) -> "PyODDetector":
+        self.mean_ = reference.mean(0)
+        self.scale_ = safe_scale(self.mean_, reference.std(0))
+        Z = self._standardize(reference)
+        oof = np.empty(len(Z))
+        for train, held in KFold(self.n_splits, shuffle=True, random_state=0).split(Z):
+            oof[held] = self.make().fit(Z[train]).decision_function(Z[held])
+        self.limit_ = float(np.quantile(oof, self.quantile))
+        # Raw scores can be negative (IForest, OCSVM), so a plain ratio to the limit can flip.
+        # Map limit -> 1 and the out-of-fold median -> 0 instead; monotone, > 1 exactly above the limit.
+        self.spread_ = max(self.limit_ - float(np.median(oof)), 1e-12)
+        self.model_ = self.make().fit(Z)
+        self.shift_ = reference.mean(0) - calib.mean(0)
+        return self
+
+    def score(self, X_eval: np.ndarray) -> np.ndarray:
+        raw = self.model_.decision_function(self._standardize(np.atleast_2d(X_eval) + self.shift_))
+        return 1 + (raw - self.limit_) / self.spread_
+
+
+PYOD_CANDIDATES: dict[str, Callable[[], PyODDetector]] = {
+    "iforest-default": lambda: PyODDetector("iforest-default", lambda: IForest(random_state=0)),
+    "ocsvm-default": lambda: PyODDetector("ocsvm-default", OCSVM),
+    "lof-default": lambda: PyODDetector("lof-default", LOF),
+    "knn-default": lambda: PyODDetector("knn-default", KNN),
+    "ecod-default": lambda: PyODDetector("ecod-default", ECOD),
+}

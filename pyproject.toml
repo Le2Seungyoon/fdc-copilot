@@ -8,6 +8,8 @@ dependencies = [
     "numpy>=2",
     "scipy>=1.17.1",
     "pyyaml>=6",
+    "scikit-learn>=1.5",
+    "pyod>=2",
 ]
 
 [project.optional-dependencies]
