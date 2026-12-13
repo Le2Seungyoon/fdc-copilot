@@ -15,3 +15,15 @@ def test_family_patterns(lam_path):
     # RF faults have no clean signature: RF Load responds, but so do Pressure and Vat Valve,
     # so RF overlaps with flow/pressure faults (the agent must treat this as ambiguous).
     assert fr["RF"]["RF Load"] >= 2 and fr["RF"]["Pressure"] + fr["RF"]["Vat Valve"] >= 2
+
+
+def test_dev_table_excludes_test_run(lam_path):
+    rows = response_table(load_lam(lam_path), runs=("29", "31"))
+    assert len(rows) == 15 and not any(r["wafer"].startswith("l33") for r in rows)
+
+
+def test_dev_doc_generated_from_dev_runs():
+    from fdc_copilot.config import ROOT
+
+    text = (ROOT / "docs" / "analysis" / "fault_responses_dev.md").read_text(encoding="utf-8")
+    assert "--runs 29,31" in text and "l33" not in text

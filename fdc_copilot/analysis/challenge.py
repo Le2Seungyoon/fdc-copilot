@@ -71,10 +71,10 @@ def variable_ranks(m: PCAMonitor, x: np.ndarray) -> dict[str, list[str]]:
     return ranks
 
 
-def top1_cause_hits(ws: list[Wafer]) -> dict[str, int]:
+def top1_cause_hits(ws: list[Wafer], runs: tuple[str, ...] = EXPERIMENTS) -> dict[str, int]:
     normals, _ = _split(ws)
     hits = {"spe": 0, "t2": 0, "z": 0}
-    for e in EXPERIMENTS:
+    for e in runs:
         m = PCAMonitor().fit(normals[e])
         for w in (w for w in ws if w.experiment == e and w.fault):
             ranks = variable_ranks(m, summary_matrix([w])[0])
@@ -83,11 +83,11 @@ def top1_cause_hits(ws: list[Wafer]) -> dict[str, int]:
     return hits
 
 
-def response_table(ws: list[Wafer], top: int = 3) -> list[dict]:
+def response_table(ws: list[Wafer], top: int = 3, runs: tuple[str, ...] = EXPERIMENTS) -> list[dict]:
     """Per fault: which sensors moved most, against a same-run normal baseline."""
     normals, _ = _split(ws)
     rows = []
-    for e in EXPERIMENTS:
+    for e in runs:
         m = PCAMonitor().fit(normals[e])
         for w in (w for w in ws if w.experiment == e and w.fault):
             x = summary_matrix([w])[0]
