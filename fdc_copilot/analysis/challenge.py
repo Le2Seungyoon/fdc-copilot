@@ -11,6 +11,7 @@ import numpy as np
 
 from fdc_copilot.data.features import FEATURE_SENSOR, summary_matrix
 from fdc_copilot.data.lam import FAMILY_VARIABLE, SENSORS, Wafer
+from fdc_copilot.data.split import DEV_RUNS
 from fdc_copilot.detect.pca import PCAMonitor
 
 EXPERIMENTS: tuple[str, ...] = ("29", "31", "33")
@@ -71,7 +72,7 @@ def variable_ranks(m: PCAMonitor, x: np.ndarray) -> dict[str, list[str]]:
     return ranks
 
 
-def top1_cause_hits(ws: list[Wafer], runs: tuple[str, ...] = EXPERIMENTS) -> dict[str, int]:
+def top1_cause_hits(ws: list[Wafer], runs: tuple[str, ...] = DEV_RUNS) -> dict[str, int]:
     normals, _ = _split(ws)
     hits = {"spe": 0, "t2": 0, "z": 0}
     for e in runs:
@@ -83,8 +84,11 @@ def top1_cause_hits(ws: list[Wafer], runs: tuple[str, ...] = EXPERIMENTS) -> dic
     return hits
 
 
-def response_table(ws: list[Wafer], top: int = 3, runs: tuple[str, ...] = EXPERIMENTS) -> list[dict]:
-    """Per fault: which sensors moved most, against a same-run normal baseline."""
+def response_table(ws: list[Wafer], top: int = 3, runs: tuple[str, ...] = DEV_RUNS) -> list[dict]:
+    """Per fault: which sensors moved most, against a same-run normal baseline.
+
+    Defaults to dev runs so nothing derived from it sees the test run unless asked.
+    """
     normals, _ = _split(ws)
     rows = []
     for e in runs:

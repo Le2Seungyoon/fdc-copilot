@@ -1,4 +1,4 @@
-from fdc_copilot.analysis.challenge import run_scenarios, top1_cause_hits
+from fdc_copilot.analysis.challenge import EXPERIMENTS, run_scenarios, top1_cause_hits
 from fdc_copilot.data.lam import load_lam
 
 
@@ -11,4 +11,4 @@ def test_scenarios_reproduce_challenge(lam_path):
 
 
 def test_faulted_variable_rarely_top1(lam_path):
-    assert top1_cause_hits(load_lam(lam_path)) == {"spe": 2, "t2": 2, "z": 2}
+    assert top1_cause_hits(load_lam(lam_path), runs=EXPERIMENTS) == {"spe": 2, "t2": 2, "z": 2}

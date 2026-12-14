@@ -1,9 +1,9 @@
-from fdc_copilot.analysis.challenge import family_responders, response_table
+from fdc_copilot.analysis.challenge import family_responders, response_table, top1_cause_hits
 from fdc_copilot.data.lam import load_lam
 
 
 def test_response_table_shape(lam_path):
-    rows = response_table(load_lam(lam_path))
+    rows = response_table(load_lam(lam_path), runs=("29", "31", "33"))
     assert len(rows) == 21 and all(len(r["top_z"]) == 3 for r in rows)
 
 
@@ -26,4 +26,18 @@ def test_dev_doc_generated_from_dev_runs():
     from fdc_copilot.config import ROOT
 
     text = (ROOT / "docs" / "analysis" / "fault_responses_dev.md").read_text(encoding="utf-8")
-    assert "--runs 29,31" in text and "l33" not in text
+    assert "개발 회차(29·31) fault만" in text and "l33" not in text
+
+
+def test_response_defaults_exclude_test_run(lam_path):
+    ws = load_lam(lam_path)
+    assert not any(r["wafer"].startswith("l33") for r in response_table(ws))
+    assert sum(top1_cause_hits(ws).values()) == 6  # dev faults only: He Chuck and BCl3 -5, x3 kinds
+
+
+def test_all_runs_report_lives_outside_agent_paths():
+    from fdc_copilot.config import ROOT
+
+    assert not (ROOT / "docs" / "analysis" / "fault_responses.md").exists()
+    text = (ROOT / "docs" / "analysis" / "test_run_visible" / "fault_responses_all_runs.md").read_text(encoding="utf-8")
+    assert "시험 회차(33) 포함" in text

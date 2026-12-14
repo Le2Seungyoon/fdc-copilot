@@ -30,7 +30,7 @@ def main() -> None:
         print(f"{LABELS[key]:38} {fa:>24} {f'{r.fault_hits}/{r.fault_total}':>16}")
 
     print("\n== Problem 2: is the faulted variable the top contributor? (same-run baseline) ==")
-    hits = top1_cause_hits(ws)
+    hits = top1_cause_hits(ws, runs=EXPERIMENTS)
     n = sum(w.fault is not None for w in ws)
     print("top-1 hits: " + ", ".join(f"{k} {v}/{n}" for k, v in hits.items()))
     for e in EXPERIMENTS:
