@@ -1,0 +1,6 @@
+# Frozen parameters of the rule-based verifier B (rule-v1). Chosen on dev folds only (H02).
+high_score: 6.0
+recent_n: 10
+drift_rescore: 1.0
+drift_cosine: 0.5
+loop_min: 1.0

@@ -29,6 +29,9 @@ wandb/
 Thumbs.db
 .superpowers/
 
+# Generated verification results
+results/
+
 # Working notes (kept local)
 docs/superpowers/
 docs/project_plan.md
