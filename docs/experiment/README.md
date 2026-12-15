@@ -26,4 +26,4 @@
 | id | 문서 | 판정 |
 |---|---|---|
 | H01 | [적응형 PCA](H01-adaptive-pca.md) | 기각 |
-| H02 | [규칙 검증 B](H02-rule-verifier.md) | 사전 등록 |
+| H02 | [규칙 검증 B](H02-rule-verifier.md) | 채택 |
