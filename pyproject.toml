@@ -11,6 +11,7 @@ dependencies = [
     "scikit-learn>=1.5",
     "pyod>=2",
     "wandb>=0.18",
+    "weave>=0.54.1",
 ]
 
 [project.optional-dependencies]
