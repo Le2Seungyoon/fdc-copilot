@@ -30,3 +30,4 @@ src = ["fdc_copilot", "tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+markers = ["live: needs a running local service (Ollama)"]
