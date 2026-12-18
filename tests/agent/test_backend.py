@@ -23,7 +23,7 @@ def test_ollama_payload_and_tool_calls():
     reply = OllamaBackend("qwen3:8b", post=post).chat([{"role": "user", "content": "hi"}], [])
     assert reply.tool_calls == [ToolCall("top_deviations", {"k": 3})]
     p = sent["payload"]
-    assert p["stream"] is False and p["think"] is False and p["options"]["temperature"] == 0.2
+    assert p["stream"] is False and p["think"] is True and p["options"]["temperature"] == 0.2
     assert sent["url"].endswith("/api/chat")
 
 

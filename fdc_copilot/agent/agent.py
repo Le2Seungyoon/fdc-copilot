@@ -83,7 +83,10 @@ class AgentVerifier:
         while True:
             if calls >= self.max_steps:
                 return self._fallback(wafer, steps, calls, [first], "max_steps")
-            reply = self.backend.chat(messages, TOOL_SPECS)
+            try:
+                reply = self.backend.chat(messages, TOOL_SPECS)
+            except Exception as e:  # timeouts, HTTP errors: hand the alarm to a person, keep going
+                return self._fallback(wafer, steps, calls + 1, [first], "backend_error", f"{type(e).__name__}: {e}")
             calls += 1
             if reply.tool_calls:
                 messages.append({"role": "assistant", "content": reply.content, "tool_calls": [
@@ -104,8 +107,9 @@ class AgentVerifier:
             outputs = [first] + [s["output"] for s in steps]
             return AgentRun(v, steps, calls, ungrounded(v.evidence, outputs))
 
-    def _fallback(self, wafer, steps, calls, _outputs, reason) -> AgentRun:
-        v = Verdict(wafer, "Uncertain", 0.0, [], [f"agent: no valid verdict ({reason})"], self._layer(steps))
+    def _fallback(self, wafer, steps, calls, _outputs, reason, detail: str = "") -> AgentRun:
+        msg = f"agent: no valid verdict ({reason}{': ' + detail[:200] if detail else ''})"
+        v = Verdict(wafer, "Uncertain", 0.0, [], [msg], self._layer(steps))
         return AgentRun(v, steps, calls, [], reason)
 
     def __call__(self, ctx: RunContext, wafer: str) -> Verdict:

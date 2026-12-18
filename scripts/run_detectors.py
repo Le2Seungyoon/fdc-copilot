@@ -10,7 +10,7 @@ import sys
 
 from fdc_copilot.config import ROOT, load_settings
 from fdc_copilot.data.lam import load_lam
-from fdc_copilot.data.split import dev_folds, fold_data, test_fold
+from fdc_copilot.data.split import PROTOCOL, dev_folds, fold_data, test_fold
 from fdc_copilot.detect.pyod_scan import PYOD_CANDIDATES
 from fdc_copilot.detect.statistical import PCAAdaptive, PCARecenter, PCAStatic, UnivariateZ
 from fdc_copilot.evaluation.metrics import evaluate, summary_metrics
@@ -22,7 +22,6 @@ DETECTORS = {
     "pca-adaptive": PCAAdaptive,
     **PYOD_CANDIDATES,
 }
-PROTOCOL = {"dev": "dev-loro-v1", "test": "test-v1"}
 
 
 def main() -> int:

@@ -15,6 +15,7 @@ from fdc_copilot.data.lam import Wafer
 DEV_RUNS: tuple[str, ...] = ("29", "31")
 TEST_RUN = "33"
 N_CALIB = 5
+PROTOCOL: dict[str, str] = {"dev": "dev-loro-v1", "test": "test-v1"}  # wandb group protocol names
 
 
 @dataclass(frozen=True)

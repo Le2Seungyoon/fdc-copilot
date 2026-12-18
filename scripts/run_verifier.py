@@ -6,21 +6,21 @@ Usage:
 
 import argparse
 import itertools
-import json
 import sys
-from pathlib import Path
-
-import yaml
 
 from fdc_copilot.config import ROOT, load_settings
 from fdc_copilot.data.lam import load_lam
-from fdc_copilot.data.split import dev_folds, fold_data, test_fold
-from fdc_copilot.evaluation.verification import VerifyResult, run_verification, verify_summary
-from fdc_copilot.verify.rules import RuleParams, rule_verify
+from fdc_copilot.data.split import PROTOCOL, dev_folds, fold_data, test_fold
+from fdc_copilot.evaluation.verification import (
+    VerifyResult,
+    report,
+    run_verification,
+    verify_summary,
+    write_results,
+)
+from fdc_copilot.verify.rules import RuleParams, load_rule_params, rule_verify
 from fdc_copilot.verify.verdict import Verdict
 
-PROTOCOL = {"dev": "dev-loro-v1", "test": "test-v1"}
-RULE_CONFIG = ROOT / "configs" / "rule_b.yaml"
 RESULTS = ROOT / "results" / "verdicts"
 GRID = {"high_score": [3, 6, 10], "drift_rescore": [1.0, 1.5, 2.0], "drift_cosine": [0.0, 0.5],
         "loop_min": [0.5, 1.0]}
@@ -31,28 +31,6 @@ def select_best(trials: list[tuple[RuleParams, dict]], max_missed: int = 1) -> t
     if not ok:
         raise ValueError(f"no trial keeps missed faults <= {max_missed}")
     return min(ok, key=lambda t: (t[1]["total/post_fa_rate"], t[1]["total/uncertain_rate"]))
-
-
-def load_rule_params(path: Path = RULE_CONFIG) -> RuleParams:
-    return RuleParams(**yaml.safe_load(path.read_text(encoding="utf-8")))
-
-
-def report(name: str, results: list[VerifyResult]) -> str:
-    parts = [f"{r.fold}: front FA {r.front_fa}/{r.n_normal} -> post FA {r.post_fa}/{r.n_normal}, "
-             f"missed {r.missed}/{r.detected_faults}, uncertain {r.n_uncertain}" for r in results]
-    m = verify_summary(results)
-    return (f"{name:12} | " + " | ".join(parts)
-            + f" | total post FA {m['total/post_fa_rate']:.3f} (front {m['total/front_fa_rate']:.3f}),"
-              f" missed {int(m['total/missed'])}, recall {m['total/final_recall']:.3f}")
-
-
-def write_results(split: str, name: str, config: dict, results: list[VerifyResult]) -> Path:
-    path = RESULTS / split / f"{name}.json"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    rows = [{"fold": r.fold, **row} for r in results for row in r.rows]
-    path.write_text(json.dumps({"params": config, "summary": verify_summary(results), "rows": rows},
-                               indent=1, ensure_ascii=False), encoding="utf-8")
-    return path
 
 
 def front_only(ctx, wafer: str) -> Verdict:
@@ -116,7 +94,7 @@ def main() -> int:
     p = load_rule_params()
     res = run_verification(lambda c, w: rule_verify(c, w, p), ws, folds)
     print(report("rule-v1", res))
-    print(f"wrote {write_results(args.split, 'rule-v1', p.to_dict(), res).relative_to(ROOT)}")
+    print(f"wrote {write_results(RESULTS / args.split / 'rule-v1.json', p.to_dict(), res).relative_to(ROOT)}")
     if log:
         log("rule-v1", {"verifier": "rule", **p.to_dict()}, res)
     return 0

@@ -61,3 +61,15 @@ def test_fenced_json_is_parsed(ctx):
 def test_call_returns_verdict(ctx):
     v = _agent([_final()])(ctx, ctx.candidates()[0])
     assert v.label == "False"
+
+
+def test_backend_error_is_uncertain(ctx):
+    class Broken:
+        name = model = "broken"
+
+        def chat(self, messages, tools):
+            raise TimeoutError("read timed out")
+
+    run = AgentVerifier(Broken()).run(ctx, ctx.candidates()[0])
+    assert run.verdict.label == "Uncertain" and run.fallback == "backend_error"
+    assert "TimeoutError" in run.verdict.evidence[0]

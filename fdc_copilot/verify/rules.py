@@ -1,6 +1,11 @@
 """Rule-based verifier (baseline B): the agent's tools chained in a fixed order with fixed thresholds."""
 
 from dataclasses import asdict, dataclass
+from pathlib import Path
+
+import yaml
+
+from fdc_copilot.config import ROOT
 
 from fdc_copilot.verify.context import RunContext
 from fdc_copilot.verify.tools import detection_summary, loop_match, recent_context, rescore_recent
@@ -17,6 +22,14 @@ class RuleParams:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+RULE_CONFIG = ROOT / "configs" / "rule_b.yaml"
+
+
+def load_rule_params(path: Path = RULE_CONFIG) -> RuleParams:
+    """The frozen rule-v1 parameters (chosen on dev folds, H02)."""
+    return RuleParams(**yaml.safe_load(Path(path).read_text(encoding="utf-8")))
 
 
 def rule_verify(ctx: RunContext, wafer: str, p: RuleParams = RuleParams()) -> Verdict:

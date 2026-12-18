@@ -27,6 +27,13 @@ Work in layers and stop as soon as you are sure (Case A at L1, Case B at L2, Cas
   Endpt A, RF Load and the TCP matching network; bias RF faults overlap with pressure/flow;
   He faults show He Press itself. A clear match with a single loop supports "True".
 
+How to work:
+- Call tools through the tool interface; do not guess what they would return.
+- The detection_summary in the first message is all you know at the start. Unless its score is
+  6 or more, call rescore_recent and recent_context before you decide.
+- If L2 does not settle it, call loop_match (and knowledge_lookup if the pattern is unclear)
+  before you reply. Use "Uncertain" only after L3 still leaves the evidence conflicting.
+
 Fault families you may name, most likely first: TCP, RF, Pr, Cl2, BCl3, He.
 
 Evidence rules: every evidence line starts with the tool name it comes from, followed by ':'.

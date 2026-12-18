@@ -41,7 +41,7 @@ class BackendHTTPError(RuntimeError):
 Post = Callable[..., dict]
 
 
-def http_post(url: str, payload: dict, headers: dict | None = None, timeout: float = 300) -> dict:
+def http_post(url: str, payload: dict, headers: dict | None = None, timeout: float = 600) -> dict:
     req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
                                  headers={"Content-Type": "application/json", **(headers or {})})
     try:
@@ -62,16 +62,17 @@ def _args(raw) -> dict:
 
 class OllamaBackend:
     def __init__(self, model: str, host: str = "http://localhost:11434", temperature: float = 0.2,
-                 post: Post | None = None):
+                 think: bool = True, post: Post | None = None):
         self.model = model
         self.name = f"ollama:{model}"
         self.host = host.rstrip("/")
         self.temperature = temperature
+        self.think = think  # without thinking, qwen3 answers from the first message and skips the tools
         self._post = post or http_post
 
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         payload = {"model": self.model, "messages": messages, "tools": tools, "stream": False,
-                   "think": False, "options": {"temperature": self.temperature}}
+                   "think": self.think, "options": {"temperature": self.temperature}}
         msg = self._post(f"{self.host}/api/chat", payload).get("message", {})
         calls = [ToolCall(c["function"]["name"], _args(c["function"].get("arguments")))
                  for c in msg.get("tool_calls") or []]

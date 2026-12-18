@@ -1,8 +1,10 @@
 """Metrics after verification: false alarms left, detected faults wrongly cleared."""
 
+import json
 from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from fdc_copilot.data.lam import Wafer
 from fdc_copilot.data.split import Fold
@@ -28,9 +30,13 @@ class VerifyResult:
     rows: list[dict]
 
 
-def evaluate_verification(ctx: RunContext, verdicts: dict[str, Verdict]) -> VerifyResult:
-    """Uncertain counts as an alarm (it goes to a person). Every candidate needs a verdict."""
-    cands = ctx.candidates()
+def evaluate_verification(ctx: RunContext, verdicts: dict[str, Verdict],
+                          only: list[str] | None = None) -> VerifyResult:
+    """Uncertain counts as an alarm (it goes to a person). Every candidate needs a verdict.
+
+    `only` restricts the candidates (smoke runs); rates over a subset are not comparable.
+    """
+    cands = ctx.candidates() if only is None else [w for w in ctx.candidates() if w in set(only)]
     missing = [w for w in cands if w not in verdicts]
     if missing:
         raise KeyError(f"no verdict for candidates: {', '.join(missing)}")
@@ -90,3 +96,21 @@ def verify_summary(results: list[VerifyResult]) -> dict[str, float]:
     m["total/uncertain_rate"] = sum(r.n_uncertain for r in results) / max(n_cand, 1)
     m["total/family_acc"] = sum(r.family_hits for r in results) / judged if judged else 0.0
     return m
+
+
+def write_results(path: Path, config: dict, results: list[VerifyResult], extra: dict | None = None) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    rows = [{"fold": r.fold, **row} for r in results for row in r.rows]
+    payload = {"params": config, "summary": verify_summary(results), "rows": rows, **(extra or {})}
+    path.write_text(json.dumps(payload, indent=1, ensure_ascii=False), encoding="utf-8")
+    return path
+
+
+def report(name: str, results: list[VerifyResult]) -> str:
+    """One line per verifier: per fold front -> post false alarms, missed faults, totals."""
+    parts = [f"{r.fold}: front FA {r.front_fa}/{r.n_normal} -> post FA {r.post_fa}/{r.n_normal}, "
+             f"missed {r.missed}/{r.detected_faults}, uncertain {r.n_uncertain}" for r in results]
+    m = verify_summary(results)
+    return (f"{name:12} | " + " | ".join(parts)
+            + f" | total post FA {m['total/post_fa_rate']:.3f} (front {m['total/front_fa_rate']:.3f}),"
+              f" missed {int(m['total/missed'])}, recall {m['total/final_recall']:.3f}")
