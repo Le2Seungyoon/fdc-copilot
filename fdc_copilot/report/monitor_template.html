@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>LAM 9600 식각 FDC 모니터링 (재생)</title>
+<style>
+  :root { --alarm:#d1453b; --ok:#3a6ea5; --muted:#9aa3ad; --bg:#f6f7f9; --line:#dde1e6; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:"Malgun Gothic","Segoe UI",sans-serif; background:var(--bg); color:#1f2933; font-size:13px; }
+  header { display:flex; gap:14px; align-items:center; padding:10px 16px; background:#1f2933; color:#fff; }
+  header h1 { font-size:15px; margin:0 12px 0 0; font-weight:600; }
+  header select, header button { font:inherit; padding:3px 8px; }
+  .count { margin-left:auto; font-size:14px; }
+  .count b { color:#ffb3ad; font-size:18px; }
+  #chart { background:#fff; margin:12px 16px 0; border:1px solid var(--line); }
+  main { display:grid; grid-template-columns: 320px 1fr; gap:12px; padding:12px 16px 16px; }
+  section { background:#fff; border:1px solid var(--line); min-height:300px; }
+  section h2 { font-size:13px; margin:0; padding:8px 10px; border-bottom:1px solid var(--line); background:#fafbfc; }
+  #alarms { list-style:none; margin:0; padding:0; max-height:360px; overflow:auto; }
+  #alarms li { padding:6px 10px; border-bottom:1px solid #f0f2f4; cursor:pointer; display:flex; gap:8px; }
+  #alarms li:hover, #alarms li.sel { background:#eef3fa; }
+  #alarms li .tag { color:var(--alarm); font-weight:600; }
+  #alarms li.cleared { color:var(--muted); }
+  #alarms li.cleared .tag { color:var(--muted); }
+  #detail { padding:10px 14px; line-height:1.6; }
+  #detail .k { color:#52606d; display:inline-block; width:90px; }
+  #detail ul { margin:4px 0; padding-left:18px; }
+  .lbl-True { color:var(--alarm); font-weight:700; } .lbl-False { color:#2f855a; font-weight:700; }
+  .lbl-Uncertain { color:#b7791f; font-weight:700; }
+</style>
+</head>
+<body>
+<header>
+  <h1>LAM 9600 식각 FDC 모니터링</h1>
+  <label>회차 <select id="fold"></select></label>
+  <button id="play">▶ 재생</button>
+  <label>탐지기 <select disabled><option>PCA 평균 보정</option></select></label>
+  <label>검증 <select id="verifier"><option value="">판정 표시 끔</option></select></label>
+  <div class="count" id="count"></div>
+</header>
+<svg id="chart" width="1200" height="260"></svg>
+<main>
+  <section><h2>경보 목록</h2><ul id="alarms"></ul></section>
+  <section><h2>선택 wafer 상세</h2><div id="detail">경보를 선택하세요.</div></section>
+</main>
+<script id="data" type="application/json">/*DATA*/{}</script>
+<script>
+const DATA = JSON.parse(document.getElementById("data").textContent);
+const $ = (id) => document.getElementById(id);
+const NS = "http://www.w3.org/2000/svg";
+let foldIdx = 0, cursor = Infinity, timer = null, selected = null;
+
+function el(tag, attrs, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function verdictOf(w) { const v = $("verifier").value; return v ? w.verdicts[v] : undefined; }
+function cleared(w) { const v = verdictOf(w); return !!(v && v.label === "False"); }
+
+function drawChart(wafers) {
+  const svg = $("chart"); svg.replaceChildren();
+  const W = svg.clientWidth || 1200, H = 260, L = 50, R = 20, T = 16, B = 30;
+  const ys = wafers.map(w => Math.log10(Math.max(w.score, 0.05)));
+  const ymin = Math.min(-1, ...ys), ymax = Math.max(1, ...ys) + 0.2;
+  const x = (i) => L + (W - L - R) * (i + 0.5) / wafers.length;
+  const y = (v) => T + (H - T - B) * (1 - (v - ymin) / (ymax - ymin));
+  for (const t of [-1, 0, 1, 2, 3]) if (t >= ymin && t <= ymax) {
+    svg.append(el("line", {x1:L, x2:W-R, y1:y(t), y2:y(t), stroke:"#eef0f3"}));
+    svg.append(el("text", {x:L-6, y:y(t)+4, "text-anchor":"end", fill:"#7b8794", "font-size":11}, String(10 ** t)));
+  }
+  svg.append(el("line", {x1:L, x2:W-R, y1:y(0), y2:y(0), stroke:"#d1453b", "stroke-dasharray":"6 4"}));
+  svg.append(el("text", {x:L+4, y:y(0)-5, fill:"#d1453b", "font-size":11}, "관리한계"));
+  svg.append(el("text", {x:L, y:H-6, fill:"#7b8794", "font-size":11}, "wafer 순서 →   (점수 = 관리한계 대비 비율, log)"));
+  const pts = [];
+  wafers.forEach((w, i) => { if (i <= cursor) pts.push(`${x(i)},${y(ys[i])}`); });
+  svg.append(el("polyline", {points: pts.join(" "), fill:"none", stroke:"#c3cad3"}));
+  wafers.forEach((w, i) => {
+    if (i > cursor) return;
+    const fill = w.calib ? "#c3cad3" : w.alarm ? (cleared(w) ? "#c9ccd1" : "#d1453b") : "#3a6ea5";
+    const c = el("circle", {cx:x(i), cy:y(ys[i]), r: w.name === selected ? 6 : 4, fill,
+                             opacity: cleared(w) ? 0.5 : 1, cursor:"pointer"});
+    c.append(el("title", {}, `${w.name}  score ${w.score}`));
+    c.addEventListener("click", () => select(w.name));
+    svg.append(c);
+  });
+}
+
+function render() {
+  const fold = DATA.folds[foldIdx];
+  const wafers = fold.wafers;
+  drawChart(wafers);
+  const list = $("alarms"); list.replaceChildren();
+  const shown = wafers.filter((w, i) => i <= cursor);
+  const alarms = shown.filter(w => w.alarm);
+  for (const w of alarms) {
+    const li = document.createElement("li");
+    if (cleared(w)) li.className = "cleared";
+    if (w.name === selected) li.classList.add("sel");
+    const tag = document.createElement("span"); tag.className = "tag";
+    const v = verdictOf(w);
+    tag.textContent = v === undefined ? "⚠ 경보" : v === null ? "⚠ 판정 없음" : (v.label === "False" ? "✓ 걸러냄" : "⚠ " + v.label);
+    const name = document.createElement("span"); name.textContent = w.name;
+    const sc = document.createElement("span"); sc.textContent = "score " + w.score; sc.style.marginLeft = "auto";
+    li.append(name, tag, sc);
+    li.addEventListener("click", () => select(w.name));
+    list.append(li);
+  }
+  const evaluated = shown.filter(w => !w.calib).length;
+  const remaining = alarms.filter(w => !cleared(w)).length;
+  $("count").replaceChildren();
+  const b = document.createElement("b");
+  if ($("verifier").value) {
+    b.textContent = remaining;
+    $("count").append("남은 경보 ", b, ` / ${alarms.length}  (평가 wafer ${evaluated})`);
+  } else {
+    b.textContent = alarms.length;
+    $("count").append("누적 경보 ", b, ` / ${evaluated}`);
+  }
+}
+
+function select(name) {
+  selected = name;
+  const w = DATA.folds[foldIdx].wafers.find(w => w.name === name);
+  const d = $("detail"); d.replaceChildren();
+  const row = (k, v) => { const p = document.createElement("div"); const s = document.createElement("span");
+    s.className = "k"; s.textContent = k; p.append(s, v); d.append(p); };
+  row("wafer", `${w.name} (순번 ${w.order})`);
+  row("점수", `${w.score} ${w.alarm ? "— 경보" : ""}`);
+  row("편차 상위", w.top.join(", "));
+  const v = verdictOf(w);
+  if (v) {
+    const s = document.createElement("span"); s.className = "lbl-" + v.label;
+    s.textContent = `${v.label}  (종료 ${v.layer}${v.families.length ? ", 계통 " + v.families.join("/") : ""})`;
+    row("판정", s);
+    if (v.tools && v.tools.length) row("부른 도구", v.tools.join(" → "));
+    const ul = document.createElement("ul");
+    for (const e of v.evidence) { const li = document.createElement("li"); li.textContent = e; ul.append(li); }
+    d.append(ul);
+  } else if (v === null) {
+    row("판정", "판정 없음 (경보로 남김)");
+  }
+  render();
+}
+
+DATA.folds.forEach((f, i) => $("fold").append(new Option(`${f.run}회차 (${f.fold})`, i)));
+DATA.verifiers.forEach(v => $("verifier").append(new Option(v === "agent" ? "agent 판정" : v + " 판정", v)));
+$("fold").addEventListener("change", e => { foldIdx = +e.target.value; selected = null; cursor = Infinity; render(); });
+$("verifier").addEventListener("change", () => selected ? select(selected) : render());
+$("play").addEventListener("click", () => {
+  if (timer) { clearInterval(timer); timer = null; $("play").textContent = "▶ 재생"; return; }
+  cursor = 0; $("play").textContent = "■ 정지";
+  timer = setInterval(() => {
+    cursor += 1; render();
+    if (cursor >= DATA.folds[foldIdx].wafers.length - 1) { clearInterval(timer); timer = null; $("play").textContent = "▶ 재생"; }
+  }, 300);
+});
+render();
+</script>
+</body>
+</html>
