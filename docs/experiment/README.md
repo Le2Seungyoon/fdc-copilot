@@ -27,3 +27,4 @@
 |---|---|---|
 | H01 | [적응형 PCA](H01-adaptive-pca.md) | 기각 |
 | H02 | [규칙 검증 B](H02-rule-verifier.md) | 채택 |
+| H03 | [agent 검증 C](H03-agent-verifier.md) | 사전 등록 |
