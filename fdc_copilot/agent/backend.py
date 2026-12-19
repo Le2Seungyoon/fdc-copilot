@@ -70,11 +70,13 @@ def _args(raw) -> dict:
 
 class OllamaBackend:
     def __init__(self, model: str, host: str = "http://localhost:11434", temperature: float = 0.2,
-                 think: bool = True, post: Post | None = None, get: Callable[[str], dict] | None = None):
+                 think: bool = True, num_ctx: int = 8192, post: Post | None = None,
+                 get: Callable[[str], dict] | None = None):
         self.model = model
         self.name = f"ollama:{model}"
         self.host = host.rstrip("/")
         self.temperature = temperature
+        self.num_ctx = num_ctx  # Ollama defaults to 4096, too short for prompt + tool results + thinking
         self.think = think  # without thinking, qwen3 answers from the first message and skips the tools
         self._post = post or http_post
         self._get = get or http_get
@@ -87,11 +89,11 @@ class OllamaBackend:
         except (OSError, ValueError, KeyError):
             digest = "unknown"
         return {"backend": self.name, "model": self.model, "digest": digest, "think": self.think,
-                "temperature": self.temperature}
+                "temperature": self.temperature, "num_ctx": self.num_ctx}
 
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         payload = {"model": self.model, "messages": messages, "tools": tools, "stream": False,
-                   "think": self.think, "options": {"temperature": self.temperature}}
+                   "think": self.think, "options": {"temperature": self.temperature, "num_ctx": self.num_ctx}}
         msg = self._post(f"{self.host}/api/chat", payload).get("message", {})
         calls = [ToolCall(c["function"]["name"], _args(c["function"].get("arguments")))
                  for c in msg.get("tool_calls") or []]

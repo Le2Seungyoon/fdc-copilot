@@ -98,7 +98,7 @@ def test_ollama_describe_has_digest_and_settings():
     b = OllamaBackend("qwen3:8b", get=lambda url: {"models": [{"name": "qwen3:8b", "digest": "500a1f067a9f"}]})
     d = b.describe()
     assert d == {"backend": "ollama:qwen3:8b", "model": "qwen3:8b", "digest": "500a1f067a9f",
-                 "think": True, "temperature": 0.2}
+                 "think": True, "temperature": 0.2, "num_ctx": 8192}
 
 
 def _run_agent(*args):

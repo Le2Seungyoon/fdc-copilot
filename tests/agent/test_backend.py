@@ -24,6 +24,7 @@ def test_ollama_payload_and_tool_calls():
     assert reply.tool_calls == [ToolCall("top_deviations", {"k": 3})]
     p = sent["payload"]
     assert p["stream"] is False and p["think"] is True and p["options"]["temperature"] == 0.2
+    assert p["options"]["num_ctx"] == 8192  # the 4096 default truncates prompt + tool results + thinking
     assert sent["url"].endswith("/api/chat")
 
 
