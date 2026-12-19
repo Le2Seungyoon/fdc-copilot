@@ -9,7 +9,7 @@ import weave
 from fdc_copilot.agent.backend import ChatBackend
 from fdc_copilot.agent.grounding import ungrounded
 from fdc_copilot.agent.prompts import PROMPTS, REPAIR
-from fdc_copilot.agent.toolspec import TOOL_LAYER, TOOL_SPECS, call_tool
+from fdc_copilot.agent.toolspec import TOOL_LAYER, TOOL_SPECS, call_tool, trace_inputs
 from fdc_copilot.data.lam import FAMILY_VARIABLE
 from fdc_copilot.verify.context import RunContext
 from fdc_copilot.verify.tools import detection_summary
@@ -70,7 +70,7 @@ class AgentVerifier:
         layers = [TOOL_LAYER[s["tool"]] for s in steps if s["tool"] in TOOL_LAYER]
         return max(layers, key=LAYERS.index) if layers else "L1"
 
-    @weave.op
+    @weave.op(postprocess_inputs=trace_inputs)
     def run(self, ctx: RunContext, wafer: str) -> AgentRun:
         first = detection_summary(ctx, wafer)
         messages = [
@@ -89,8 +89,11 @@ class AgentVerifier:
                 return self._fallback(wafer, steps, calls + 1, [first], "backend_error", f"{type(e).__name__}: {e}")
             calls += 1
             if reply.tool_calls:
-                messages.append({"role": "assistant", "content": reply.content, "tool_calls": [
-                    {"function": {"name": c.name, "arguments": c.args}} for c in reply.tool_calls]})
+                msg = {"role": "assistant", "content": reply.content, "tool_calls": [
+                    {"function": {"name": c.name, "arguments": c.args}} for c in reply.tool_calls]}
+                if reply.raw is not None:  # provider-native parts (Gemini thought signatures) go back verbatim
+                    msg["raw"] = reply.raw
+                messages.append(msg)
                 for c in reply.tool_calls:
                     out = call_tool(ctx, wafer, c.name, c.args)
                     steps.append({"tool": c.name, "args": c.args, "output": out})

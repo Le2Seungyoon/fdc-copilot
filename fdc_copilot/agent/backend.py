@@ -23,6 +23,7 @@ class ToolCall:
 class Reply:
     content: str = ""
     tool_calls: list[ToolCall] = field(default_factory=list)
+    raw: list | None = None  # provider-native parts to send back unchanged (Gemini); None for Ollama
 
 
 class ChatBackend(Protocol):
@@ -30,6 +31,8 @@ class ChatBackend(Protocol):
     model: str
 
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply: ...
+
+    def describe(self) -> dict: ...
 
 
 class BackendHTTPError(RuntimeError):
@@ -51,6 +54,11 @@ def http_post(url: str, payload: dict, headers: dict | None = None, timeout: flo
         raise BackendHTTPError(e.code, e.read().decode(errors="replace")) from None
 
 
+def http_get(url: str, timeout: float = 10) -> dict:
+    with urllib.request.urlopen(url, timeout=timeout) as r:
+        return json.loads(r.read().decode())
+
+
 def _args(raw) -> dict:
     if isinstance(raw, str):
         try:
@@ -62,13 +70,24 @@ def _args(raw) -> dict:
 
 class OllamaBackend:
     def __init__(self, model: str, host: str = "http://localhost:11434", temperature: float = 0.2,
-                 think: bool = True, post: Post | None = None):
+                 think: bool = True, post: Post | None = None, get: Callable[[str], dict] | None = None):
         self.model = model
         self.name = f"ollama:{model}"
         self.host = host.rstrip("/")
         self.temperature = temperature
         self.think = think  # without thinking, qwen3 answers from the first message and skips the tools
         self._post = post or http_post
+        self._get = get or http_get
+
+    def describe(self) -> dict:
+        """Run-config record: the tag can move, the digest pins the weights."""
+        try:
+            tags = self._get(f"{self.host}/api/tags").get("models", [])
+            digest = next((m["digest"] for m in tags if m.get("name") == self.model), "unknown")
+        except (OSError, ValueError, KeyError):
+            digest = "unknown"
+        return {"backend": self.name, "model": self.model, "digest": digest, "think": self.think,
+                "temperature": self.temperature}
 
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         payload = {"model": self.model, "messages": messages, "tools": tools, "stream": False,
@@ -77,6 +96,13 @@ class OllamaBackend:
         calls = [ToolCall(c["function"]["name"], _args(c["function"].get("arguments")))
                  for c in msg.get("tool_calls") or []]
         return Reply(msg.get("content") or "", calls)
+
+
+def _gemini_decl(fn: dict) -> dict:
+    """Gemini rejects OBJECT parameters with no properties: drop `parameters` for argument-less tools."""
+    if not (fn.get("parameters") or {}).get("properties"):
+        return {k: v for k, v in fn.items() if k != "parameters"}
+    return fn
 
 
 class GeminiBackend:
@@ -105,6 +131,8 @@ class GeminiBackend:
                 body["systemInstruction"] = {"parts": [{"text": m["content"]}]}
             elif role == "user":
                 body["contents"].append({"role": "user", "parts": [{"text": m["content"]}]})
+            elif role == "assistant" and m.get("raw"):
+                body["contents"].append({"role": "model", "parts": m["raw"]})
             elif role == "assistant":
                 parts = [{"text": m["content"]}] if m.get("content") else []
                 parts += [{"functionCall": {"name": c["function"]["name"],
@@ -121,7 +149,7 @@ class GeminiBackend:
                 body["contents"].append({"role": "user", "parts": [
                     {"functionResponse": {"name": m.get("tool_name", "tool"), "response": resp}}]})
         if tools:
-            body["tools"] = [{"functionDeclarations": [t["function"] for t in tools]}]
+            body["tools"] = [{"functionDeclarations": [_gemini_decl(t["function"]) for t in tools]}]
         return body
 
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
@@ -139,7 +167,10 @@ class GeminiBackend:
         text = "".join(p.get("text", "") for p in parts)
         calls = [ToolCall(p["functionCall"]["name"], _args(p["functionCall"].get("args")))
                  for p in parts if "functionCall" in p]
-        return Reply(text, calls)
+        return Reply(text, calls, raw=parts if calls else None)
+
+    def describe(self) -> dict:
+        return {"backend": self.name, "model": self.model, "temperature": self.temperature}
 
 
 class ScriptedBackend:
@@ -154,6 +185,9 @@ class ScriptedBackend:
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         self.calls.append([dict(m) for m in messages])
         return self.replies.pop(0)
+
+    def describe(self) -> dict:
+        return {"backend": self.name, "model": self.model}
 
 
 def make_backend(spec: str) -> ChatBackend:

@@ -10,7 +10,23 @@ TOOL_LAYER: dict[str, str] = {
     **{t.__name__: "L2" for t in TOOLS_L2},
     **{t.__name__: "L3" for t in TOOLS_L3},
 }
-_OPS = {t.__name__: weave.op(t) for t in TOOLS_L1 + TOOLS_L2 + TOOLS_L3}
+
+
+def trace_inputs(inputs: dict) -> dict:
+    """What Weave records as op inputs: the fold name instead of the whole run (labels, later wafers)."""
+    out = {}
+    for k, v in inputs.items():
+        if isinstance(v, RunContext):
+            out[k] = {"fold": v.fold.name, "target_run": v.fold.target_run}
+        elif k == "self" and hasattr(v, "backend"):
+            out[k] = {"backend": getattr(v.backend, "name", "?"), "prompt_version": getattr(v, "prompt_version", None),
+                      "max_steps": getattr(v, "max_steps", None)}
+        else:
+            out[k] = v
+    return out
+
+
+_OPS = {t.__name__: weave.op(t, postprocess_inputs=trace_inputs) for t in TOOLS_L1 + TOOLS_L2 + TOOLS_L3}
 
 _K = {"type": "integer", "description": "how many items to return (1-10)"}
 _N = {"type": "integer", "description": "how many earlier wafers of the same run to compare with (3-20)"}

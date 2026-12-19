@@ -52,7 +52,11 @@ class VerifierModel(weave.Model):
             v = rule_verify(ctx, wafer, load_rule_params())
             self._store[(fold, wafer)] = v
             return {**v.to_dict(), "llm_calls": 0, "ungrounded": 0}
-        run = self._verifier().run(ctx, wafer)
+        try:
+            run = self._verifier().run(ctx, wafer)
+        except Exception as e:  # never lose a whole repeat to one wafer: hand it to a person, count it
+            run = AgentRun(Verdict(wafer, "Uncertain", 0.0, [], [f"agent: error ({type(e).__name__}: {e})"[:240]],
+                                   "L1"), fallback="error")
         self._store[(fold, wafer)] = run
         return {**run.verdict.to_dict(), "llm_calls": run.llm_calls, "ungrounded": len(run.ungrounded),
                 "fallback": run.fallback}
@@ -93,4 +97,11 @@ def agent_extra_metrics(model: VerifierModel) -> dict[str, float]:
         "total/llm_calls_per_wafer": sum(r.llm_calls for r in runs) / n,
         "total/ungrounded_rate": sum(bool(r.ungrounded) for r in runs) / n,
         "total/fallback_rate": sum(r.fallback is not None for r in runs) / n,
+        "total/backend_error_count": sum(r.fallback == "backend_error" for r in runs),
+        "total/error_count": sum(r.fallback == "error" for r in runs),
     }
+
+
+def run_failures(extra: dict) -> int:
+    """Wafers whose verdict came from an outage or a crash, not from the agent's judgement."""
+    return int(extra["total/backend_error_count"] + extra["total/error_count"])

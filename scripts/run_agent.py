@@ -1,7 +1,11 @@
 """Verify front-end alarm candidates with the LLM agent C (optionally next to rule-v1) as Weave Evaluations.
 
 Usage:
-  uv run python scripts/run_agent.py --backend ollama:qwen3:8b [--prompt v1] [--split dev|test] [--frozen]
+  uv run python scripts/run_agent.py --backend ollama:qwen3:8b [--prompt v1] [--split dev] ...
+  uv run python scripts/run_agent.py --split test --frozen      # runs configs/agent_c.yaml only
+
+Options:
+  [--prompt v1] [--max-steps 10]
                                      [--repeats 3] [--fold 31->29] [--limit N] [--weave] [--wandb]
                                      [--hypothesis H03] [--with-rule]
 """
@@ -10,15 +14,19 @@ import argparse
 import os
 import re
 import sys
+from pathlib import Path
+
+import yaml
 
 os.environ.setdefault("WEAVE_PARALLELISM", "1")  # one local GPU: candidates run one at a time
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--backend", required=True)
-    ap.add_argument("--prompt", default="v1")
-    ap.add_argument("--max-steps", type=int, default=10)
+    ap.add_argument("--backend")
+    ap.add_argument("--prompt")
+    ap.add_argument("--max-steps", type=int)
+    ap.add_argument("--agent-config", default=Path(__file__).resolve().parents[1] / "configs" / "agent_c.yaml")
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--frozen", action="store_true")
     ap.add_argument("--repeats", type=int, default=3)
@@ -37,12 +45,37 @@ def main() -> int:
     if args.limit and args.wandb:
         print("--limit runs are smoke runs and are not logged to wandb", file=sys.stderr)
         return 2
+    if args.fold and args.wandb:
+        print("--fold runs cover one fold and are not logged to wandb as leaderboard candidates", file=sys.stderr)
+        return 2
+    if args.frozen:
+        cfg_path = Path(args.agent_config)
+        if not cfg_path.exists():
+            print(f"--frozen needs the frozen agent config {cfg_path}", file=sys.stderr)
+            return 2
+        if args.backend or args.prompt or args.max_steps:
+            print("--frozen runs the frozen config only; drop --backend/--prompt/--max-steps", file=sys.stderr)
+            return 2
+        cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
+        args.backend, args.prompt, args.max_steps = cfg["backend"], cfg["prompt_version"], cfg["max_steps"]
+    if not args.backend:
+        print("--backend is required (e.g. ollama:qwen3:8b)", file=sys.stderr)
+        return 2
+    args.prompt = args.prompt or "v1"
+    args.max_steps = args.max_steps or 10
     if not args.weave:
         os.environ["WEAVE_DISABLED"] = "true"
 
     import weave
 
-    from fdc_copilot.agent.weave_eval import VerifierModel, agent_extra_metrics, agent_runs, evaluate_model
+    from fdc_copilot.agent.backend import make_backend
+    from fdc_copilot.agent.weave_eval import (
+        VerifierModel,
+        agent_extra_metrics,
+        agent_runs,
+        evaluate_model,
+        run_failures,
+    )
     from fdc_copilot.config import ROOT, load_settings
     from fdc_copilot.data.lam import load_lam
     from fdc_copilot.data.split import PROTOCOL, dev_folds, fold_data, test_fold
@@ -57,6 +90,9 @@ def main() -> int:
     folds = dev_folds() if args.split == "dev" else [test_fold()]
     if args.fold:
         folds = [f for f in folds if f.name == args.fold]
+        if not folds:
+            print(f"unknown fold {args.fold}", file=sys.stderr)
+            return 2
     contexts = {f.name: build_context(ws, f) for f in folds}
     eval_name = f"verify-{args.split}" + (f"-limit{args.limit}" if args.limit else "")
     log = None
@@ -76,7 +112,9 @@ def main() -> int:
 
     tag = re.sub(r"[^A-Za-z0-9-]+", "-", args.backend.partition(":")[2]).strip("-")
     name = f"agent-{tag}-{args.prompt}"
+    backend_info = {**make_backend(args.backend).describe(), "weave_version": weave.__version__}
     band = []
+    failed = 0
     for i in range(1, args.repeats + 1):
         model = VerifierModel(name=name, kind="agent", backend=args.backend, prompt_version=args.prompt,
                               max_steps=args.max_steps)
@@ -89,17 +127,22 @@ def main() -> int:
                 f" ungrounded {extra['total/ungrounded_rate']:.2f} fallback {extra['total/fallback_rate']:.2f}")
         steps = {f"{f}|{w}": r.to_dict() for (f, w), r in agent_runs(model).items()}
         suffix = f"-limit{args.limit}" if args.limit else ""
-        config = {"verifier": "agent", "backend": args.backend, "model": args.backend.partition(":")[2],
-                  "prompt_version": args.prompt, "max_steps": args.max_steps, "repeat": i}
+        config = {"verifier": "agent", **backend_info, "prompt_version": args.prompt,
+                  "max_steps": args.max_steps, "repeat": i}
+        bad = run_failures(extra)
+        if bad:  # an outage or crash is not the agent's judgement: keep it off the leaderboard
+            suffix += "-incomplete"
+            failed += 1
+            print(f"  {bad} wafer(s) fell back on backend errors or crashes; not logged to wandb", file=sys.stderr)
         write_results(ROOT / "results" / "verdicts" / args.split / f"{name}-r{i}{suffix}.json", config, results,
                       {"agent_runs": steps, "agent_metrics": extra})
-        if log:
+        if log and not bad:
             log(name, config, metrics)
     if len(band) > 1:
         post = [m["total/post_fa_rate"] for m in band]
         missed = [int(m["total/missed"]) for m in band]
         print(f"band {name}: post FA {min(post):.3f}-{max(post):.3f}, missed {min(missed)}-{max(missed)}")
-    return 0
+    return 3 if failed else 0
 
 
 if __name__ == "__main__":
