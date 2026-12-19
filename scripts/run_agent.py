@@ -18,6 +18,9 @@ from pathlib import Path
 
 import yaml
 
+from fdc_copilot.config import load_env  # noqa: E402
+
+load_env()  # GEMINI_API_KEY, WANDB_* from .env (shell values win)
 os.environ.setdefault("WEAVE_PARALLELISM", "1")  # one local GPU: candidates run one at a time
 
 

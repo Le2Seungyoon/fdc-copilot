@@ -8,7 +8,7 @@ import argparse
 import itertools
 import sys
 
-from fdc_copilot.config import ROOT, load_settings
+from fdc_copilot.config import ROOT, load_env, load_settings
 from fdc_copilot.data.lam import load_lam
 from fdc_copilot.data.split import PROTOCOL, dev_folds, fold_data, test_fold
 from fdc_copilot.evaluation.verification import (
@@ -38,6 +38,7 @@ def front_only(ctx, wafer: str) -> Verdict:
 
 
 def main() -> int:
+    load_env()
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--frozen", action="store_true")
