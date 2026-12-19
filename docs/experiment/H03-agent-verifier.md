@@ -10,7 +10,7 @@ LLM agent C(prompt v1)가 같은 경보 후보에서 규칙 검증 rule-v1(개�
 
 - 앞단 탐지기와 후보: H02와 같다(`pca-recenter`, 개발 fold 후보 50건).
 - agent: `fdc_copilot/agent/agent.py`, prompt `v1`, `max_steps` 10. 도구는 Plan 3의 L1~L3 8개, 맡은 wafer에만 묶인다.
-- 백엔드: `ollama:qwen3:8b`, `ollama:qwen3.5:9b` (로컬 RTX 4070 Laptop 8GB, thinking 켬, temperature 0.2). Gemini는 키가 없어 이번에는 뺐다.
+- 백엔드: `ollama:qwen3:8b`, `ollama:qwen3.5:9b` (로컬 RTX 4070 Laptop 8GB, thinking 켬, temperature 0.2). Gemini는 사전 등록 시점에는 키가 없어 뺐다. 같은 날 키가 생겨 `gemini:gemini-2.5-flash`(무료 키, temperature 0.2)를 세 번째 후보로 추가했다. qwen 결과를 보기 전이고, 판정·선택 규칙은 바꾸지 않았다. 무료 키의 일일 요청 한도에 걸려 장애가 난 반복은 결과로 쓰지 않는다(설계 §5.3).
 - thinking을 켠 이유: Plan 4는 thinking을 끄기로 했지만, 끄면 qwen3:8b가 도구를 부르지 않고 첫 메시지만 보고 답했고 도구 결과에 없는 수치를 근거로 썼다(스모크 실행). 켜면 wafer당 시간이 약 3배(약 50초)다.
 - 반복: 백엔드마다 3번. 흔들림 폭(band) = 반복 사이 최소~최대.
 - 기록: wandb group `verify|dev-loro-v1|lam-8d4e40f2`, run `agent-<model>-v1`(config `repeat`), Weave Evaluation `verify-dev`(rule-v1과 나란히).
