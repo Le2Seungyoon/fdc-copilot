@@ -33,6 +33,7 @@ def main() -> int:
     ap.add_argument("--split", choices=["dev", "test"], default="dev")
     ap.add_argument("--frozen", action="store_true")
     ap.add_argument("--repeats", type=int, default=3)
+    ap.add_argument("--start-repeat", type=int, default=1, help="number of the first repeat (to add repeats)")
     ap.add_argument("--fold")
     ap.add_argument("--limit", type=int)
     ap.add_argument("--weave", action="store_true")
@@ -66,6 +67,16 @@ def main() -> int:
         return 2
     args.prompt = args.prompt or "v1"
     args.max_steps = args.max_steps or 10
+
+    root = Path(__file__).resolve().parents[1]
+    tag = re.sub(r"[^A-Za-z0-9-]+", "-", args.backend.partition(":")[2]).strip("-")
+    name = f"agent-{tag}-{args.prompt}"
+    repeats = range(args.start_repeat, args.start_repeat + args.repeats)
+    out_dir = root / "results" / "verdicts" / args.split
+    taken = [p.name for i in repeats for p in out_dir.glob(f"{name}-r{i}.json")]
+    if taken and not args.limit:
+        print(f"already recorded: {', '.join(taken)}; use --start-repeat to add repeats", file=sys.stderr)
+        return 2
     if not args.weave:
         os.environ["WEAVE_DISABLED"] = "true"
 
@@ -113,12 +124,10 @@ def main() -> int:
         rule = VerifierModel(name="rule-v1", kind="rule")
         print(report("rule-v1", evaluate_model(rule, contexts, eval_name, args.limit)))
 
-    tag = re.sub(r"[^A-Za-z0-9-]+", "-", args.backend.partition(":")[2]).strip("-")
-    name = f"agent-{tag}-{args.prompt}"
     backend_info = {**make_backend(args.backend).describe(), "weave_version": weave.__version__}
     band = []
     failed = 0
-    for i in range(1, args.repeats + 1):
+    for i in repeats:
         model = VerifierModel(name=name, kind="agent", backend=args.backend, prompt_version=args.prompt,
                               max_steps=args.max_steps)
         results = evaluate_model(model, contexts, eval_name, args.limit)
