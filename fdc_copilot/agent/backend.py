@@ -116,7 +116,8 @@ class GeminiBackend:
         key = api_key or os.environ.get("GEMINI_API_KEY")
         if not key:
             raise RuntimeError("set GEMINI_API_KEY in the environment to use a gemini: backend")
-        self.model = model
+        self.models = [m.strip() for m in model.split(",") if m.strip()]  # fallback chain on daily-quota 429
+        self.model = self.models[0]
         self.name = f"gemini:{model}"
         self._key = key
         self._post = post or http_post
@@ -156,15 +157,20 @@ class GeminiBackend:
 
     def chat(self, messages: list[dict], tools: list[dict]) -> Reply:
         body = self.to_request(messages, tools, self.temperature)
-        url = self.URL.format(model=self.model)
-        for attempt in range(self.max_retries + 1):
+        attempt = 0
+        while True:
             try:
-                out = self._post(url, body, headers={"x-goog-api-key": self._key})
+                out = self._post(self.URL.format(model=self.model), body, headers={"x-goog-api-key": self._key})
                 break
             except BackendHTTPError as e:
-                if e.status not in self.RETRY_STATUS or attempt == self.max_retries:
+                if e.status == 429 and "current quota" in str(e) and self.model != self.models[-1]:
+                    self.model = self.models[self.models.index(self.model) + 1]  # daily quota out: next model
+                    attempt = 0
+                    continue
+                if e.status not in self.RETRY_STATUS or attempt >= self.max_retries:
                     raise
-                self._sleep(2 ** (attempt + 1))
+                attempt += 1
+                self._sleep(2**attempt)
         parts = (out.get("candidates") or [{}])[0].get("content", {}).get("parts", [])
         text = "".join(p.get("text", "") for p in parts)
         calls = [ToolCall(p["functionCall"]["name"], _args(p["functionCall"].get("args")))
@@ -172,7 +178,7 @@ class GeminiBackend:
         return Reply(text, calls, raw=parts if calls else None)
 
     def describe(self) -> dict:
-        return {"backend": self.name, "model": self.model, "temperature": self.temperature}
+        return {"backend": self.name, "model": self.model, "models": self.models, "temperature": self.temperature}
 
 
 class ScriptedBackend:

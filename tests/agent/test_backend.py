@@ -83,3 +83,19 @@ def _ollama_up() -> bool:
 def test_ollama_live_smoke():
     reply = OllamaBackend("qwen3:8b").chat([{"role": "user", "content": "Reply with OK"}], [])
     assert reply.content.strip()
+
+
+def test_gemini_switches_model_when_daily_quota_is_out():
+    seen = []
+
+    def post(url, payload, headers=None):
+        seen.append(url.split("/models/")[1].split(":")[0])
+        if len(seen) == 1:
+            raise BackendHTTPError(429, '{"error": {"message": "You exceeded your current quota"}}')
+        return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+
+    b = GeminiBackend("gemini-2.5-flash,gemini-2.5-flash-lite", api_key="k", post=post, sleep=lambda s: None)
+    assert b.chat([{"role": "user", "content": "x"}], []).content == "ok"
+    assert seen == ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+    assert b.model == "gemini-2.5-flash-lite"
+    assert b.describe()["models"] == ["gemini-2.5-flash", "gemini-2.5-flash-lite"]

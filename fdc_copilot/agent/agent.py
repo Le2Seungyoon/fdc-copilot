@@ -53,10 +53,11 @@ class AgentRun:
     llm_calls: int = 0
     ungrounded: list[str] = field(default_factory=list)
     fallback: str | None = None
+    model: str = ""  # the model that gave the verdict (a Gemini chain may switch on daily quota)
 
     def to_dict(self) -> dict:
         return {"verdict": self.verdict.to_dict(), "steps": self.steps, "llm_calls": self.llm_calls,
-                "ungrounded": self.ungrounded, "fallback": self.fallback}
+                "ungrounded": self.ungrounded, "fallback": self.fallback, "model": self.model}
 
 
 class AgentVerifier:
@@ -108,7 +109,7 @@ class AgentVerifier:
                 messages += [{"role": "assistant", "content": reply.content}, {"role": "user", "content": REPAIR}]
                 continue
             outputs = [first] + [s["output"] for s in steps]
-            return AgentRun(v, steps, calls, ungrounded(v.evidence, outputs))
+            return AgentRun(v, steps, calls, ungrounded(v.evidence, outputs), model=self.backend.model)
 
     def _fallback(self, wafer, steps, calls, _outputs, reason, detail: str = "") -> AgentRun:
         msg = f"agent: no valid verdict ({reason}{': ' + detail[:200] if detail else ''})"

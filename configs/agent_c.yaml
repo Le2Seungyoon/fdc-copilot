@@ -1,0 +1,4 @@
+# Frozen agent C for the test run (H03). Gemini chain: the next model takes over when the free daily quota runs out.
+backend: gemini:gemini-2.5-flash,gemini-2.5-flash-lite,gemini-3-flash-preview
+prompt_version: v1
+max_steps: 10
