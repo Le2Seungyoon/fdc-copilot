@@ -163,8 +163,9 @@ class GeminiBackend:
                 out = self._post(self.URL.format(model=self.model), body, headers={"x-goog-api-key": self._key})
                 break
             except BackendHTTPError as e:
-                if e.status == 429 and "current quota" in str(e) and self.model != self.models[-1]:
-                    self.model = self.models[self.models.index(self.model) + 1]  # daily quota out: next model
+                unavailable = e.status == 404 or (e.status == 429 and "current quota" in str(e))
+                if unavailable and self.model != self.models[-1]:
+                    self.model = self.models[self.models.index(self.model) + 1]  # quota out or model gone
                     attempt = 0
                     continue
                 if e.status not in self.RETRY_STATUS or attempt >= self.max_retries:

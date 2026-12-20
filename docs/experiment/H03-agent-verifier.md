@@ -58,10 +58,10 @@ LLM agent C(prompt v1)가 같은 경보 후보에서 규칙 검증 rule-v1(개�
 
 **기각.** 유효 반복 중 가장 좋은 것이 11/60으로 rule-v1과 같다(< 11/60이 아님). 사전 등록한 3회 중 2회만 유효하다. agent가 규칙보다 오경보를 줄인다는 증거는 없다. 다만 놓치는 fault가 다르고 원인 계통을 더 잘 맞혀, 두 방식을 합치는 구성이 다음 가설 후보다.
 
-시험 회차용 agent 설정은 `configs/agent_c.yaml`에 얼렸다. 스캐폴딩 단계라 한도 문제를 피하려고 Gemini 모델 사슬(`gemini-2.5-flash` → 하루 한도가 끝나면 `gemini-2.5-flash-lite` → `gemini-3-flash-preview`)로 얼렸다. 뒤의 두 모델은 개발 fold에서 평가하지 않았다. 판정마다 실제로 쓴 모델을 결과 파일에 남긴다.
+시험 회차용 agent 설정은 `configs/agent_c.yaml`에 얼렸다. 스캐폴딩 단계라 한도 문제를 피하려고 Gemini 모델 사슬(`gemini-2.5-flash` → 하루 한도가 끝나거나 모델을 쓸 수 없으면 `gemini-3-flash-preview` → `gemini-3.5-flash`)로 얼렸다. 뒤의 두 모델은 개발 fold에서 평가하지 않았다. 판정마다 실제로 쓴 모델을 결과 파일에 남긴다.
 
 ## 미검증
 
 - 사전 등록한 3번째 반복(Gemini 한도로 무효).
 - 로컬 모델(qwen3:8b)로 같은 수준이 나오는지. 문맥 8192에서도 호출 하나가 10분을 넘는 경우가 있었다.
-- 사슬의 뒤 모델(flash-lite, 3-flash-preview)의 개발 fold 성능.
+- 사슬의 뒤 모델(3-flash-preview, 3.5-flash)의 개발 fold 성능.

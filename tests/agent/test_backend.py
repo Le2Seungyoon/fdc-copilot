@@ -99,3 +99,16 @@ def test_gemini_switches_model_when_daily_quota_is_out():
     assert seen == ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
     assert b.model == "gemini-2.5-flash-lite"
     assert b.describe()["models"] == ["gemini-2.5-flash", "gemini-2.5-flash-lite"]
+
+
+def test_gemini_skips_unavailable_model():
+    seen = []
+
+    def post(url, payload, headers=None):
+        seen.append(url.split("/models/")[1].split(":")[0])
+        if len(seen) == 1:
+            raise BackendHTTPError(404, "model is no longer available to new users")
+        return {"candidates": [{"content": {"parts": [{"text": "ok"}]}}]}
+
+    b = GeminiBackend("a,b", api_key="k", post=post, sleep=lambda s: None)
+    assert b.chat([{"role": "user", "content": "x"}], []).content == "ok" and seen == ["a", "b"]
