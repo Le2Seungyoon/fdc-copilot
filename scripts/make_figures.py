@@ -22,7 +22,7 @@ def main() -> int:
 
     base = ROOT / "results" / "verdicts" / args.split
     rule_file = base / "rule-v1.json"
-    agent_files = sorted(base.glob(f"{args.agent_prefix}-r[0-9]*.json"))
+    agent_files = sorted(p for p in base.glob(f"{args.agent_prefix}-r[0-9]*.json") if "incomplete" not in p.stem)
     agent_files = [p for p in agent_files if "limit" not in p.name]
     problems = []
     if not rule_file.exists():
