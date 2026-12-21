@@ -123,3 +123,10 @@ def test_frozen_rejects_overrides(tmp_path):
 def test_fold_with_wandb_rejected():
     r = _run_agent("--backend", "ollama:qwen3:8b", "--fold", "31->29", "--wandb")
     assert r.returncode == 2 and "--fold" in r.stderr
+
+
+def test_weave_dataset_rows_carry_no_labels(ctx):
+    from fdc_copilot.agent.weave_eval import candidate_rows
+
+    rows = candidate_rows({ctx.fold.name: ctx})
+    assert rows and all(set(r) == {"fold", "wafer"} for r in rows)

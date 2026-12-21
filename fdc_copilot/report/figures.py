@@ -36,7 +36,7 @@ def plot_stages(rows: list[dict], path: Path, title: str = "개발 fold 검증 �
     ax.axhline(vals[0], ls="--", lw=1, color="#9aa3ad")
     for x, r, v in zip(xs, rows, vals):
         miss = f"{r['missed']:.0f}" if r["n"] == 1 else f"{r['missed']:.1f} (최대 {r['missed_hi']:.0f})"
-        ax.text(x, r["fa_hi"] * 100 + 2, f"{v:.0f}%\nfault 놓침 {miss}", ha="center", va="bottom", fontsize=9)
+        ax.text(x, r["fa_hi"] * 100 + 2, f"{v:.0f}%\n최종 놓친 fault {miss}", ha="center", va="bottom", fontsize=9)
     ax.set_xticks(list(xs), [r["stage"] for r in rows])
     ax.set_ylabel("정상 wafer 중 남은 경보 (%)")
     ax.set_ylim(0, max(vals[0], max(r["fa_hi"] for r in rows) * 100) * 1.35)

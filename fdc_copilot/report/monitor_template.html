@@ -132,7 +132,7 @@ function select(name) {
   const v = verdictOf(w);
   if (v) {
     const s = document.createElement("span"); s.className = "lbl-" + v.label;
-    s.textContent = `${v.label}  (종료 ${v.layer}${v.families.length ? ", 계통 " + v.families.join("/") : ""})`;
+    s.textContent = `${v.label}  (종료 ${v.layer}${(v.families || []).length ? ", 계통 " + (v.families || []).join("/") : ""})`;
     row("판정", s);
     if (v.tools && v.tools.length) row("부른 도구", v.tools.join(" → "));
     const ul = document.createElement("ul");

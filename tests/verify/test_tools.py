@@ -55,3 +55,16 @@ def test_tool_outputs_have_no_labels(ctx):
             text = json.dumps(tool(ctx, w))
             assert '"fault"' not in text
             assert not any(f in text for f in faults), (tool.__name__, w)
+
+
+def test_no_tool_leaks_labels_on_any_fold(all_ctxs):
+    from fdc_copilot.agent.toolspec import TOOL_LAYER, call_tool
+
+    for c in all_ctxs:
+        faults = {w.fault for w in c.run if w.fault}  # family names are tool vocabulary (loop_match), not labels
+        for w in c.candidates():
+            for name in TOOL_LAYER:
+                if name == "knowledge_lookup":
+                    continue
+                text = json.dumps(call_tool(c, w, name, {}))
+                assert '"fault"' not in text and not any(f in text for f in faults), (c.fold.name, w, name)

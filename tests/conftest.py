@@ -31,3 +31,11 @@ def ctx(ws):
 @pytest.fixture
 def fresh_ctx(ws):
     return build_context(ws, dev_folds()[0])
+
+
+@pytest.fixture(scope="session")
+def all_ctxs(ws):
+    """Every fold the verifier runs on: the dev folds and the test fold."""
+    from fdc_copilot.data.split import test_fold
+
+    return [build_context(ws, f) for f in [*dev_folds(), test_fold()]]

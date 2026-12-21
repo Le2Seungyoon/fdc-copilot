@@ -39,10 +39,16 @@ def test_html_escapes_script_close():
                                   "evidence": ["</script><b>x"], "tools": []}}}]}],
             "verifiers": ["rule-v1"]}
     html = render_html(data)
-    assert "</script><b>" not in html and "\u003c/script" in html
+    assert "</script><b>" not in html and r"\u003c/script" in html
 
 
 def test_build_monitor_missing_file_exits_2():
     r = subprocess.run([sys.executable, "scripts/build_monitor.py", "--agent-file", "nope.json"],
                        capture_output=True, text=True, cwd=ROOT)
     assert r.returncode == 2 and "run_agent.py" in r.stderr
+
+
+def test_template_tolerates_null_families():
+    from fdc_copilot.report.monitor import TEMPLATE
+
+    assert "(v.families || [])" in TEMPLATE.read_text(encoding="utf-8")

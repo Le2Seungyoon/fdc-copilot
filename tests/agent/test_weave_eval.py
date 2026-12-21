@@ -14,10 +14,14 @@ def _no_weave(monkeypatch):
     monkeypatch.setenv("WEAVE_PARALLELISM", "1")
 
 
-def test_scorer_counts_kept_false_alarm():
-    assert alarm_scorer({"label": "Uncertain"}, False)["false_alarm_kept"] is True
-    assert alarm_scorer({"label": "False"}, True)["fault_missed"] is True
-    assert alarm_scorer({"label": "True"}, True)["fault_missed"] is False
+def test_scorer_counts_kept_false_alarm(ctx):
+    s = alarm_scorer({ctx.fold.name: ctx})
+    f, cands = ctx.fold.name, ctx.candidates()
+    normal = next(w for w in cands if ctx.run[ctx.index(w)].fault is None)
+    fault = next(w for w in cands if ctx.run[ctx.index(w)].fault is not None)
+    assert s.score({"label": "Uncertain"}, f, normal)["false_alarm_kept"] is True
+    assert s.score({"label": "False"}, f, fault)["fault_missed"] is True
+    assert s.score({"label": "True"}, f, fault)["fault_missed"] is False
 
 
 def test_rule_model_matches_run_verification(ws, ctx):

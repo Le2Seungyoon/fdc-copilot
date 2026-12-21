@@ -44,9 +44,9 @@ def test_select_best_none_qualify():
         rv.select_best([_trial(3, 0.0, 0.0, 3)])
 
 
-def test_dev_run_prints_totals(lam_path):
-    r = _run()
+def test_dev_run_prints_totals(lam_path, tmp_path):
+    r = _run("--results-dir", str(tmp_path))
     assert r.returncode == 0, r.stderr
     assert "front FA 5/29" in r.stdout and "front FA 30/31" in r.stdout
-    out = json.loads((ROOT / "results" / "verdicts" / "dev" / "rule-v1.json").read_text(encoding="utf-8"))
+    out = json.loads((tmp_path / "dev" / "rule-v1.json").read_text(encoding="utf-8"))
     assert {"params", "summary", "rows"} <= set(out)

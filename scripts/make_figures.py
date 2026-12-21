@@ -44,13 +44,19 @@ def main() -> int:
     rule = load(rule_file)
     agents = [load(p) for p in agent_files]
     s = rule["summary"]
-    front = {"total/post_fa_rate": s["total/front_fa_rate"], "total/missed": 0}
     ws = load_lam(ROOT / load_settings()["lam_etch"]["machine_file"])
     folds = dev_folds() if args.split == "dev" else [test_fold()]
     res = evaluate(PCAAdaptive, ws, folds)
+    n_fault = sum(r.n_fault for r in res)
+
+    def final(m: dict) -> dict:  # missed = faults left without an alarm at the end (front misses included)
+        return {**m, "total/missed": round(n_fault * (1 - m["total/final_recall"]))}
+
+    detected = sum(r["fault"] is not None for r in rule["rows"])
+    front = {"total/post_fa_rate": s["total/front_fa_rate"], "total/missed": n_fault - detected}
     adaptive = {"total/post_fa_rate": summary_metrics(res)["total/fa_rate"],
                 "total/missed": sum(r.n_fault - r.fault_hits for r in res)}
-    rows = stage_table(front, adaptive, s, [a["summary"] for a in agents])
+    rows = stage_table(front, adaptive, final(s), [final(a["summary"]) for a in agents])
     title = "개발 fold 검증 후 오경보율" if args.split == "dev" else "시험 회차(33) 검증 후 오경보율"
     out = ROOT / "results" / "figures"
     for p in (plot_stages(rows, out / f"stages_{args.split}.png", title),

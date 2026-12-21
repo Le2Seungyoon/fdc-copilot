@@ -5,6 +5,7 @@ Usage:
 """
 
 import argparse
+from pathlib import Path
 import itertools
 import sys
 
@@ -46,6 +47,7 @@ def main() -> int:
     ap.add_argument("--wandb", action="store_true")
     ap.add_argument("--hypothesis")
     ap.add_argument("--data", default=ROOT / load_settings()["lam_etch"]["machine_file"])
+    ap.add_argument("--results-dir", type=Path, default=RESULTS)
     args = ap.parse_args()
 
     if args.split == "test" and not args.frozen:
@@ -95,7 +97,7 @@ def main() -> int:
     p = load_rule_params()
     res = run_verification(lambda c, w: rule_verify(c, w, p), ws, folds)
     print(report("rule-v1", res))
-    print(f"wrote {write_results(RESULTS / args.split / 'rule-v1.json', p.to_dict(), res).relative_to(ROOT)}")
+    print(f"wrote {write_results(args.results_dir / args.split / 'rule-v1.json', p.to_dict(), res)}")
     if log:
         log("rule-v1", {"verifier": "rule", **p.to_dict()}, res)
     return 0

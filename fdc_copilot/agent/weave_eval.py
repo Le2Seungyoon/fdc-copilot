@@ -21,7 +21,7 @@ def candidate_rows(contexts: dict[str, RunContext], limit: int | None = None) ->
     rows = []
     for fold, ctx in contexts.items():
         for w in ctx.candidates()[:limit]:
-            rows.append({"fold": fold, "wafer": w, "is_fault": ctx.run[ctx.index(w)].fault is not None})
+            rows.append({"fold": fold, "wafer": w})  # labels stay out of the traced dataset
     return rows
 
 
@@ -62,10 +62,23 @@ class VerifierModel(weave.Model):
                 "fallback": run.fallback}
 
 
-@weave.op
-def alarm_scorer(output: dict, is_fault: bool) -> dict:
-    kept = output.get("label") != "False"
-    return {"alarm_kept": kept, "false_alarm_kept": (not is_fault) and kept, "fault_missed": is_fault and not kept}
+class AlarmScorer(weave.Scorer):
+    """Looks the label up itself, so the Weave dataset (and its traces) never carries it."""
+
+    _truth: dict = PrivateAttr(default_factory=dict)
+
+    @weave.op
+    def score(self, output: dict, fold: str, wafer: str) -> dict:
+        is_fault = self._truth[(fold, wafer)]
+        kept = output.get("label") != "False"
+        return {"alarm_kept": kept, "false_alarm_kept": (not is_fault) and kept,
+                "fault_missed": is_fault and not kept}
+
+
+def alarm_scorer(contexts: dict[str, RunContext]) -> AlarmScorer:
+    s = AlarmScorer()
+    s._truth = {(f, w): c.run[c.index(w)].fault is not None for f, c in contexts.items() for w in c.candidates()}
+    return s
 
 
 def _verdict(x: AgentRun | Verdict) -> Verdict:
@@ -77,7 +90,7 @@ def evaluate_model(model: VerifierModel, contexts: dict[str, RunContext], name: 
     model._contexts = contexts
     model._store = {}
     rows = candidate_rows(contexts, limit)
-    asyncio.run(weave.Evaluation(name=name, dataset=rows, scorers=[alarm_scorer]).evaluate(model))
+    asyncio.run(weave.Evaluation(name=name, dataset=rows, scorers=[alarm_scorer(contexts)]).evaluate(model))
     out = []
     for fold, ctx in contexts.items():
         names = [r["wafer"] for r in rows if r["fold"] == fold]
