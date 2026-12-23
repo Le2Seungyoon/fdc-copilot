@@ -33,3 +33,23 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync --extra dev
 cp configs/settings.example.yaml configs/settings.yaml
 ```
+
+### Windows
+
+`uv sync` works on most Windows machines. On some, it stops with `Failed to update Windows PE resources ... uv-trampoline-*.exe` because it cannot write the launcher executables it creates for console scripts (an antivirus or endpoint agent blocking edits to new `.exe` files is the likely cause). In that case, build the environment with the standard `venv` module and install the locked versions with pip (PowerShell, from the repo root):
+
+```powershell
+& (uv python find 3.13) -m venv .venv          # any Python 3.11+ works
+uv export --extra dev --no-hashes --no-emit-project --frozen -o requirements-lock.txt
+.venv\Scripts\python -m pip install -r requirements-lock.txt
+.venv\Scripts\python -m pip install --no-deps -e .
+Remove-Item requirements-lock.txt
+Copy-Item configs\settings.example.yaml configs\settings.yaml
+```
+
+Then run everything through the environment's Python instead of `uv run`:
+
+```powershell
+.venv\Scripts\python -m pytest -m "not live"
+.venv\Scripts\python scripts\run_detectors.py --help
+```
