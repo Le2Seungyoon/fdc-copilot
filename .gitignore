@@ -35,3 +35,6 @@ results/
 # Working notes (kept local)
 docs/superpowers/
 docs/project_plan.md
+
+# Local patch records (git format-patch output)
+patches/
