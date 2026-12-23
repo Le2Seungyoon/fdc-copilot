@@ -9,7 +9,7 @@
 ## 조건
 
 - 앞단 탐지기: `pca-recenter` (다른 회차 기준 + 대상 회차 첫 5장 평균 보정). 개발 fold 합계 오경보 35/60, fault 15/15.
-- 검증: `fdc_copilot/verify/rules.py`의 `rule_verify`
+- 검증: `src/fdc_copilot/verify/rules.py`의 `rule_verify`
   - L1: 앞단 score ≥ `high_score` → True
   - L2: 최근 `recent_n`장 중앙값으로 다시 잰 score ≤ `drift_rescore`이고, 최근 wafer와 이동 방향 cosine ≥ `drift_cosine` → False (조건 변화)
   - L3: 상위 3개 반응 센서가 보상 루프 서명과 맞는 정도 ≥ `loop_min` → True, 아니면 Uncertain

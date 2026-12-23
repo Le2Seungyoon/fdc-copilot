@@ -21,7 +21,7 @@ data/processed/ model inputs
 docs/           plan and analysis notes
 notebooks/      exploration
 scripts/        one-off / CLI entry points
-fdc_copilot/  package: data/ (loading, features)  detect/ (detectors)  analysis/ (challenge, responses)
+src/fdc_copilot/  package: data/ (loading, features)  detect/ (detectors)  analysis/ (challenge, responses)
 tests/
 ```
 
