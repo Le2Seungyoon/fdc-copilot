@@ -38,3 +38,6 @@ docs/project_plan.md
 
 # Local patch records (git format-patch output)
 patches/
+
+# Notebooks stay local (outputs are large; rerun from data)
+notebooks/*.ipynb
