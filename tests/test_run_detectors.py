@@ -11,13 +11,8 @@ def _run(*args):
     )
 
 
-def test_test_split_requires_frozen():
-    r = _run("--split", "test")
-    assert r.returncode == 2 and "--frozen" in r.stderr
-
-
 def test_dev_run_prints_floor_and_recenter(lam_path):
     r = _run("--detectors", "univariate-zscore,pca-recenter")
     assert r.returncode == 0, r.stderr
     assert "univariate-zscore" in r.stdout and "pca-recenter" in r.stdout
-    assert "FA 5/29" in r.stdout and "FA 30/31" in r.stdout
+    assert "FA 0/29" in r.stdout and "FA 11/31" in r.stdout and "FA 20/32" in r.stdout

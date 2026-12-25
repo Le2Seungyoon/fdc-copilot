@@ -1,8 +1,8 @@
-"""Time-ordered split: build on past runs, test on the run that arrives next.
+"""Leave-one-run-out over all three runs (29, 31, 33): three folds.
 
-Dev runs 29 and 31 (two leave-one-run-out folds); test run 33, opened only once the
-configuration is frozen. The first N_CALIB normal wafers of the target run are treated
-as known-normal calibration wafers (re-qualification after maintenance) and never evaluated.
+Each fold builds on the normal wafers of the other two runs and evaluates the remaining run in
+processing order. The first N_CALIB normal wafers of the target run are treated as known-normal
+calibration wafers (re-qualification after maintenance) and never evaluated.
 """
 
 from dataclasses import dataclass
@@ -12,10 +12,9 @@ import numpy as np
 from fdc_copilot.data.features import summary_matrix
 from fdc_copilot.data.lam import Wafer
 
-DEV_RUNS: tuple[str, ...] = ("29", "31")
-TEST_RUN = "33"
+RUNS: tuple[str, ...] = ("29", "31", "33")
 N_CALIB = 5
-PROTOCOL: dict[str, str] = {"dev": "dev-loro-v1", "test": "test-v1"}  # wandb group protocol names
+PROTOCOL = "loro3-v1"  # wandb group protocol name and results sub-directory
 
 
 @dataclass(frozen=True)
@@ -38,15 +37,12 @@ class FoldData:
         return np.array([w.fault is not None for w in self.eval_wafers])
 
 
-def dev_folds() -> list[Fold]:
-    return [Fold("31->29", ("31",), "29"), Fold("29->31", ("29",), "31")]
-
-
-def test_fold() -> Fold:
-    return Fold("29+31->33", DEV_RUNS, TEST_RUN)
-
-
-test_fold.__test__ = False  # not a pytest test despite the name
+def folds() -> list[Fold]:
+    out = []
+    for target in RUNS:
+        ref = tuple(r for r in RUNS if r != target)
+        out.append(Fold(f"{'+'.join(ref)}->{target}", ref, target))
+    return out
 
 
 def fold_data(ws: list[Wafer], fold: Fold, n_calib: int = N_CALIB) -> FoldData:

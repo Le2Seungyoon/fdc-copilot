@@ -1,7 +1,7 @@
 import numpy as np
 
 from fdc_copilot.data.lam import load_lam
-from fdc_copilot.data.split import dev_folds, fold_data
+from fdc_copilot.data.split import fold_data, folds
 from fdc_copilot.detect.pyod_scan import PYOD_CANDIDATES, PyODDetector
 
 
@@ -15,7 +15,7 @@ def test_oof_limit_wider_than_in_sample():
 
 
 def test_all_candidates_run_on_fold(lam_path):
-    fd = fold_data(load_lam(lam_path), dev_folds()[0])
+    fd = fold_data(load_lam(lam_path), folds()[0])
     for name, make in PYOD_CANDIDATES.items():
         s = make().fit(fd.reference, fd.calib).score(fd.X_eval)
         assert s.shape == (len(fd.eval_wafers),) and np.isfinite(s).all(), name

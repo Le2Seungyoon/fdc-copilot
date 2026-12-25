@@ -38,7 +38,7 @@ def test_recent_ignores_later_wafers(fresh_ctx):
 def test_rescore_zero_when_recent_are_copies(fresh_ctx):
     w = fresh_ctx.candidates()[0]
     i = fresh_ctx.index(w)
-    fresh_ctx.X_run[i - 10 : i] = fresh_ctx.X_run[i]
+    fresh_ctx.X_run[max(0, i - 10) : i] = fresh_ctx.X_run[i]  # clip like the tool does
     assert rescore_recent(fresh_ctx, w)["score_recent"] < 1e-6
     recent_context(fresh_ctx, w)  # must not raise on zero vectors
 

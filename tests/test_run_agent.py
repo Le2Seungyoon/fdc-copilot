@@ -5,14 +5,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_test_split_requires_frozen():
+def test_split_flag_is_gone():
     r = subprocess.run([sys.executable, "scripts/run_agent.py", "--backend", "ollama:qwen3:8b", "--split", "test"],
                        capture_output=True, text=True, cwd=ROOT)
-    assert r.returncode == 2 and "--frozen" in r.stderr
+    assert r.returncode == 2 and "--split" in r.stderr
 
 
 def test_refuses_to_overwrite_a_recorded_repeat():
-    p = ROOT / "results" / "verdicts" / "dev" / "agent-zz-test-v1-r1.json"
+    p = ROOT / "results" / "verdicts" / "loro3-v1" / "agent-zz-test-v1-r1.json"
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text("{}", encoding="utf-8")
     try:

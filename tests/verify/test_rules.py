@@ -14,7 +14,7 @@ def test_copied_recent_wafers_read_as_drift(fresh_ctx):
     p = RuleParams()
     w = next(w for w in fresh_ctx.candidates() if fresh_ctx.score[fresh_ctx.index(w)] < p.high_score)
     i = fresh_ctx.index(w)
-    fresh_ctx.X_run[i - p.recent_n : i] = fresh_ctx.X_run[i]
+    fresh_ctx.X_run[max(0, i - p.recent_n) : i] = fresh_ctx.X_run[i]  # clip like the tool does
     v = rule_verify(fresh_ctx, w, p)
     assert v.label == "False" and v.layer == "L2"
 

@@ -1,18 +1,18 @@
 import numpy as np
 
 from fdc_copilot.data.lam import load_lam
-from fdc_copilot.data.split import dev_folds, fold_data
+from fdc_copilot.data.split import fold_data, folds
 from fdc_copilot.detect.statistical import PCAAdaptive, PCARecenter, PCAStatic, UnivariateZ
 
 
-def test_recenter_matches_challenge_dev_folds(lam_path):
+def test_recenter_counts_on_the_three_folds(lam_path):
     ws = load_lam(lam_path)
     got = {}
-    for f in dev_folds():
+    for f in folds():
         fd = fold_data(ws, f)
         a = PCARecenter().fit(fd.reference, fd.calib).score(fd.X_eval) > 1
         got[f.name] = (int(a[~fd.is_fault].sum()), int(a[fd.is_fault].sum()))
-    assert got == {"31->29": (5, 9), "29->31": (30, 6)}
+    assert got == {"31+33->29": (0, 5), "29+33->31": (11, 6), "29+31->33": (20, 6)}
 
 
 def test_static_ignores_calib():

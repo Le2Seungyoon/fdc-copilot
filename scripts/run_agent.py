@@ -1,8 +1,8 @@
 """Verify front-end alarm candidates with the LLM agent C (optionally next to rule-v1) as Weave Evaluations.
 
 Usage:
-  uv run python scripts/run_agent.py --backend ollama:qwen3:8b [--prompt v1] [--split dev] ...
-  uv run python scripts/run_agent.py --split test --frozen      # runs configs/agent_c.yaml only
+  uv run python scripts/run_agent.py --backend gemini:gemini-2.5-flash-lite [--prompt v1] ...
+  uv run python scripts/run_agent.py            # no --backend: backend, prompt and steps from configs/agent_c.yaml
 
 Options:
   [--prompt v1] [--max-steps 10]
@@ -19,6 +19,7 @@ from pathlib import Path
 import yaml
 
 from fdc_copilot.config import load_env  # noqa: E402
+from fdc_copilot.data.split import PROTOCOL  # noqa: E402
 
 load_env()  # GEMINI_API_KEY, WANDB_* from .env (shell values win)
 os.environ.setdefault("WEAVE_PARALLELISM", "1")  # one local GPU: candidates run one at a time
@@ -30,8 +31,6 @@ def main() -> int:
     ap.add_argument("--prompt")
     ap.add_argument("--max-steps", type=int)
     ap.add_argument("--agent-config", default=Path(__file__).resolve().parents[1] / "configs" / "agent_c.yaml")
-    ap.add_argument("--split", choices=["dev", "test"], default="dev")
-    ap.add_argument("--frozen", action="store_true")
     ap.add_argument("--repeats", type=int, default=3)
     ap.add_argument("--start-repeat", type=int, default=1, help="number of the first repeat (to add repeats)")
     ap.add_argument("--fold")
@@ -43,28 +42,21 @@ def main() -> int:
     ap.add_argument("--data")
     args = ap.parse_args()
 
-    if args.split == "test" and not args.frozen:
-        print("test split is opened only after the configuration is frozen (pass --frozen)", file=sys.stderr)
-        return 2
     if args.limit and args.wandb:
         print("--limit runs are smoke runs and are not logged to wandb", file=sys.stderr)
         return 2
     if args.fold and args.wandb:
         print("--fold runs cover one fold and are not logged to wandb as leaderboard candidates", file=sys.stderr)
         return 2
-    if args.frozen:
+    if not args.backend:
         cfg_path = Path(args.agent_config)
         if not cfg_path.exists():
-            print(f"--frozen needs the frozen agent config {cfg_path}", file=sys.stderr)
-            return 2
-        if args.backend or args.prompt or args.max_steps:
-            print("--frozen runs the frozen config only; drop --backend/--prompt/--max-steps", file=sys.stderr)
+            print(f"no --backend and no agent config at {cfg_path}", file=sys.stderr)
             return 2
         cfg = yaml.safe_load(cfg_path.read_text(encoding="utf-8"))
-        args.backend, args.prompt, args.max_steps = cfg["backend"], cfg["prompt_version"], cfg["max_steps"]
-    if not args.backend:
-        print("--backend is required (e.g. ollama:qwen3:8b)", file=sys.stderr)
-        return 2
+        args.backend = cfg["backend"]
+        args.prompt = args.prompt or cfg["prompt_version"]
+        args.max_steps = args.max_steps or cfg["max_steps"]
     args.prompt = args.prompt or "v1"
     args.max_steps = args.max_steps or 10
 
@@ -72,7 +64,7 @@ def main() -> int:
     tag = re.sub(r"[^A-Za-z0-9-]+", "-", args.backend.partition(":")[2]).strip("-")
     name = f"agent-{tag}-{args.prompt}"
     repeats = range(args.start_repeat, args.start_repeat + args.repeats)
-    out_dir = root / "results" / "verdicts" / args.split
+    out_dir = root / "results" / "verdicts" / PROTOCOL
     taken = [p.name for i in repeats for p in out_dir.glob(f"{name}-r{i}.json")]
     if taken and not args.limit:
         print(f"already recorded: {', '.join(taken)}; use --start-repeat to add repeats", file=sys.stderr)
@@ -92,7 +84,7 @@ def main() -> int:
     )
     from fdc_copilot.config import ROOT, load_settings
     from fdc_copilot.data.lam import load_lam
-    from fdc_copilot.data.split import PROTOCOL, dev_folds, fold_data, test_fold
+    from fdc_copilot.data.split import fold_data, folds as all_folds
     from fdc_copilot.evaluation.verification import report, verify_summary, write_results
     from fdc_copilot.verify.context import build_context
 
@@ -101,23 +93,23 @@ def main() -> int:
     if args.weave:
         weave.init(project)
     ws = load_lam(data)
-    folds = dev_folds() if args.split == "dev" else [test_fold()]
+    folds = all_folds()
     if args.fold:
         folds = [f for f in folds if f.name == args.fold]
         if not folds:
             print(f"unknown fold {args.fold}", file=sys.stderr)
             return 2
     contexts = {f.name: build_context(ws, f) for f in folds}
-    eval_name = f"verify-{args.split}" + (f"-limit{args.limit}" if args.limit else "")
+    eval_name = f"verify-{PROTOCOL}" + (f"-limit{args.limit}" if args.limit else "")
     log = None
     if args.wandb:
         from fdc_copilot.tracking import build_run_card, data_version, log_run
 
-        group = f"verify|{PROTOCOL[args.split]}|{data_version(data)}"
+        group = f"verify|{PROTOCOL}|{data_version(data)}"
         card_folds = [fold_data(ws, f) for f in folds]
 
         def log(name, config, metrics):
-            config = {**config, "split": args.split, "protocol": PROTOCOL[args.split], "front_end": "pca-recenter"}
+            config = {**config, "protocol": PROTOCOL, "front_end": "pca-recenter"}
             log_run(name, group, config, metrics, build_run_card(config, card_folds, data), hypothesis=args.hypothesis)
 
     if args.with_rule:
@@ -146,7 +138,7 @@ def main() -> int:
             suffix += "-incomplete"
             failed += 1
             print(f"  {bad} wafer(s) fell back on backend errors or crashes; not logged to wandb", file=sys.stderr)
-        write_results(ROOT / "results" / "verdicts" / args.split / f"{name}-r{i}{suffix}.json", config, results,
+        write_results(ROOT / "results" / "verdicts" / PROTOCOL / f"{name}-r{i}{suffix}.json", config, results,
                       {"agent_runs": steps, "agent_metrics": extra})
         if log and not bad:
             log(name, config, metrics)

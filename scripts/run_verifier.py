@@ -1,7 +1,7 @@
 """Verify front-end alarm candidates with the rule-based verifier B and report post-verification metrics.
 
 Usage:
-  uv run python scripts/run_verifier.py [--split dev|test] [--frozen] [--grid] [--wandb] [--hypothesis H02]
+  uv run python scripts/run_verifier.py [--grid] [--wandb] [--hypothesis H02]
 """
 
 import argparse
@@ -11,7 +11,7 @@ import sys
 
 from fdc_copilot.config import ROOT, load_env, load_settings
 from fdc_copilot.data.lam import load_lam
-from fdc_copilot.data.split import PROTOCOL, dev_folds, fold_data, test_fold
+from fdc_copilot.data.split import PROTOCOL, fold_data, folds as all_folds
 from fdc_copilot.evaluation.verification import (
     VerifyResult,
     report,
@@ -41,8 +41,6 @@ def front_only(ctx, wafer: str) -> Verdict:
 def main() -> int:
     load_env()
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", choices=["dev", "test"], default="dev")
-    ap.add_argument("--frozen", action="store_true")
     ap.add_argument("--grid", action="store_true")
     ap.add_argument("--wandb", action="store_true")
     ap.add_argument("--hypothesis")
@@ -50,24 +48,18 @@ def main() -> int:
     ap.add_argument("--results-dir", type=Path, default=RESULTS)
     args = ap.parse_args()
 
-    if args.split == "test" and not args.frozen:
-        print("test split is opened only after the configuration is frozen (pass --frozen)", file=sys.stderr)
-        return 2
-    if args.split == "test" and args.grid:
-        print("--grid tunes on dev folds only", file=sys.stderr)
-        return 2
 
     ws = load_lam(args.data)
-    folds = dev_folds() if args.split == "dev" else [test_fold()]
+    folds = all_folds()
     log = None
     if args.wandb:
         from fdc_copilot.tracking import build_run_card, data_version, log_run
 
-        group = f"verify|{PROTOCOL[args.split]}|{data_version(args.data)}"
+        group = f"verify|{PROTOCOL}|{data_version(args.data)}"
         card_folds = [fold_data(ws, f) for f in folds]
 
         def log(name: str, config: dict, results: list[VerifyResult]) -> None:
-            config = {**config, "split": args.split, "protocol": PROTOCOL[args.split], "front_end": "pca-recenter"}
+            config = {**config, "protocol": PROTOCOL, "front_end": "pca-recenter"}
             log_run(name, group, config, verify_summary(results), build_run_card(config, card_folds, args.data),
                     hypothesis=args.hypothesis)
 
@@ -97,7 +89,7 @@ def main() -> int:
     p = load_rule_params()
     res = run_verification(lambda c, w: rule_verify(c, w, p), ws, folds)
     print(report("rule-v1", res))
-    print(f"wrote {write_results(args.results_dir / args.split / 'rule-v1.json', p.to_dict(), res)}")
+    print(f"wrote {write_results(args.results_dir / PROTOCOL / 'rule-v1.json', p.to_dict(), res)}")
     if log:
         log("rule-v1", {"verifier": "rule", **p.to_dict()}, res)
     return 0

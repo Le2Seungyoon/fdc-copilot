@@ -1,8 +1,7 @@
-"""Evaluate the detector ladder on dev folds (or, once frozen, on the test run).
+"""Evaluate the detector ladder on the three leave-one-run-out folds.
 
 Usage:
-  uv run python scripts/run_detectors.py [--split dev|test] [--frozen] [--detectors all|a,b]
-                                         [--wandb] [--hypothesis H01]
+  uv run python scripts/run_detectors.py [--detectors all|a,b] [--wandb] [--hypothesis H01]
 """
 
 import argparse
@@ -10,34 +9,20 @@ import sys
 
 from fdc_copilot.config import ROOT, load_env, load_settings
 from fdc_copilot.data.lam import load_lam
-from fdc_copilot.data.split import PROTOCOL, dev_folds, fold_data, test_fold
-from fdc_copilot.detect.pyod_scan import PYOD_CANDIDATES
-from fdc_copilot.detect.statistical import PCAAdaptive, PCARecenter, PCAStatic, UnivariateZ
+from fdc_copilot.data.split import PROTOCOL, fold_data, folds as all_folds
+from fdc_copilot.detect.registry import DETECTORS
 from fdc_copilot.evaluation.metrics import evaluate, summary_metrics
-
-DETECTORS = {
-    "univariate-zscore": UnivariateZ,
-    "pca-static": PCAStatic,
-    "pca-recenter": PCARecenter,
-    "pca-adaptive": PCAAdaptive,
-    **PYOD_CANDIDATES,
-}
 
 
 def main() -> int:
     load_env()
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", choices=["dev", "test"], default="dev")
-    ap.add_argument("--frozen", action="store_true")
     ap.add_argument("--detectors", default="all")
     ap.add_argument("--wandb", action="store_true")
     ap.add_argument("--hypothesis")
     ap.add_argument("--data", default=ROOT / load_settings()["lam_etch"]["machine_file"])
     args = ap.parse_args()
 
-    if args.split == "test" and not args.frozen:
-        print("test split is opened only after the configuration is frozen (pass --frozen)", file=sys.stderr)
-        return 2
     names = list(DETECTORS) if args.detectors == "all" else args.detectors.split(",")
     unknown = [n for n in names if n not in DETECTORS]
     if unknown:
@@ -45,11 +30,11 @@ def main() -> int:
         return 2
 
     ws = load_lam(args.data)
-    folds = dev_folds() if args.split == "dev" else [test_fold()]
+    folds = all_folds()
     if args.wandb:
         from fdc_copilot.tracking import build_run_card, data_version, log_run
 
-        group = f"detect|{PROTOCOL[args.split]}|{data_version(args.data)}"
+        group = f"detect|{PROTOCOL}|{data_version(args.data)}"
         card_folds = [fold_data(ws, f) for f in folds]
 
     for name in names:
@@ -66,7 +51,7 @@ def main() -> int:
         print(f"{name:18} | " + " | ".join(parts) + f" | total FA {fa}/{nn} recall {hits}/{nf}"
               + (f" missed: {', '.join(missed)}" if missed else ""))
         if args.wandb:
-            config = {"detector": name, "split": args.split, "protocol": PROTOCOL[args.split]}
+            config = {"detector": name, "protocol": PROTOCOL}
             log_run(name, group, config, summary_metrics(results),
                     build_run_card(config, card_folds, args.data), hypothesis=args.hypothesis)
     return 0

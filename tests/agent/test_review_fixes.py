@@ -106,22 +106,15 @@ def _run_agent(*args):
                           cwd=ROOT)
 
 
-# Important 4: the test split runs only the frozen agent config
-def test_frozen_test_needs_agent_config(tmp_path):
-    r = _run_agent("--split", "test", "--frozen", "--agent-config", str(tmp_path / "none.yaml"))
+# Without --backend the run comes from the agent config, which must exist
+def test_no_backend_needs_agent_config(tmp_path):
+    r = _run_agent("--agent-config", str(tmp_path / "none.yaml"))
     assert r.returncode == 2 and "none.yaml" in r.stderr
-
-
-def test_frozen_rejects_overrides(tmp_path):
-    cfg = tmp_path / "agent_c.yaml"
-    cfg.write_text("backend: ollama:qwen3:8b\nprompt_version: v1\nmax_steps: 10\n", encoding="utf-8")
-    r = _run_agent("--split", "test", "--frozen", "--agent-config", str(cfg), "--prompt", "v2")
-    assert r.returncode == 2 and "frozen" in r.stderr
 
 
 # Important 5: one-fold runs are never logged as leaderboard candidates
 def test_fold_with_wandb_rejected():
-    r = _run_agent("--backend", "ollama:qwen3:8b", "--fold", "31->29", "--wandb")
+    r = _run_agent("--backend", "ollama:qwen3:8b", "--fold", "31+33->29", "--wandb")
     assert r.returncode == 2 and "--fold" in r.stderr
 
 

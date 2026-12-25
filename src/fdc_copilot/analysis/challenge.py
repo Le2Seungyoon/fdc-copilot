@@ -11,10 +11,12 @@ import numpy as np
 
 from fdc_copilot.data.features import FEATURE_SENSOR, summary_matrix
 from fdc_copilot.data.lam import FAMILY_VARIABLE, SENSORS, Wafer
-from fdc_copilot.data.split import DEV_RUNS
 from fdc_copilot.detect.pca import PCAMonitor
 
 EXPERIMENTS: tuple[str, ...] = ("29", "31", "33")
+# Runs behind docs/analysis/fault_responses_dev.md and the agent's etch knowledge (written before
+# run 33 joined the folds); kept so those documents can be regenerated as they were.
+DEV_RUNS: tuple[str, ...] = ("29", "31")
 
 
 @dataclass

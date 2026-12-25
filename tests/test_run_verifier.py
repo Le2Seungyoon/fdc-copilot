@@ -18,16 +18,6 @@ def _run(*args):
     )
 
 
-def test_test_split_requires_frozen():
-    r = _run("--split", "test")
-    assert r.returncode == 2 and "--frozen" in r.stderr
-
-
-def test_grid_rejected_on_test():
-    r = _run("--split", "test", "--frozen", "--grid")
-    assert r.returncode == 2
-
-
 def _trial(missed, post, unc, high):
     return rv.RuleParams(high_score=high), {"total/missed": missed, "total/post_fa_rate": post,
                                             "total/uncertain_rate": unc}
@@ -47,6 +37,6 @@ def test_select_best_none_qualify():
 def test_dev_run_prints_totals(lam_path, tmp_path):
     r = _run("--results-dir", str(tmp_path))
     assert r.returncode == 0, r.stderr
-    assert "front FA 5/29" in r.stdout and "front FA 30/31" in r.stdout
-    out = json.loads((tmp_path / "dev" / "rule-v1.json").read_text(encoding="utf-8"))
+    assert "front FA 0/29" in r.stdout and "front FA 11/31" in r.stdout and "front FA 20/32" in r.stdout
+    out = json.loads((tmp_path / "loro3-v1" / "rule-v1.json").read_text(encoding="utf-8"))
     assert {"params", "summary", "rows"} <= set(out)

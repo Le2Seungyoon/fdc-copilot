@@ -10,8 +10,7 @@ Usage: uv run python scripts/fault_responses.py [--data PATH] [--all-runs] [--ou
 import argparse
 from pathlib import Path
 
-from fdc_copilot.analysis.challenge import EXPERIMENTS, family_responders, response_table
-from fdc_copilot.data.split import DEV_RUNS
+from fdc_copilot.analysis.challenge import DEV_RUNS, EXPERIMENTS, family_responders, response_table
 from fdc_copilot.config import ROOT, load_settings
 from fdc_copilot.data.lam import load_lam
 
