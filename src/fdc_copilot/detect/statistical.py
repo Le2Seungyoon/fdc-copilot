@@ -10,12 +10,13 @@ class UnivariateZ:
 
     name = "univariate-zscore"
 
-    def __init__(self, quantile: float = 0.99):
+    def __init__(self, quantile: float = 0.99, rel_floor: float = 0.0):
         self.quantile = quantile
+        self.rel_floor = rel_floor
 
     def fit(self, reference: np.ndarray, calib: np.ndarray) -> "UnivariateZ":
         ref_mean = reference.mean(0)
-        self.scale_ = safe_scale(ref_mean, reference.std(0))
+        self.scale_ = safe_scale(ref_mean, reference.std(0), self.rel_floor)
         self.limit_ = float(np.quantile(np.abs((reference - ref_mean) / self.scale_).max(1), self.quantile))
         self.center_ = calib.mean(0)
         return self
@@ -29,8 +30,11 @@ class PCAStatic:
 
     name = "pca-static"
 
+    def __init__(self, rel_floor: float = 0.0):
+        self.rel_floor = rel_floor
+
     def fit(self, reference: np.ndarray, calib: np.ndarray) -> "PCAStatic":
-        self.monitor_ = PCAMonitor().fit(reference)
+        self.monitor_ = PCAMonitor(rel_floor=self.rel_floor).fit(reference)
         return self
 
     def score(self, X_eval: np.ndarray) -> np.ndarray:
@@ -57,8 +61,9 @@ class PCAAdaptive:
 
     name = "pca-adaptive"
 
-    def __init__(self, window: int = 40):
+    def __init__(self, window: int = 40, rel_floor: float = 0.0):
         self.window = window
+        self.rel_floor = rel_floor
 
     def fit(self, reference: np.ndarray, calib: np.ndarray) -> "PCAAdaptive":
         shifted = reference - reference.mean(0) + calib.mean(0)
@@ -67,12 +72,12 @@ class PCAAdaptive:
 
     def score(self, X_eval: np.ndarray) -> np.ndarray:
         win = self.start_.copy()
-        monitor = PCAMonitor().fit(win)
+        monitor = PCAMonitor(rel_floor=self.rel_floor).fit(win)
         out = []
         for x in np.atleast_2d(X_eval):
             s = float(monitor.score(x)[0])
             out.append(s)
             if s <= 1:
                 win = np.vstack([win, x])[-self.window :]
-                monitor = PCAMonitor().fit(win)
+                monitor = PCAMonitor(rel_floor=self.rel_floor).fit(win)
         return np.array(out)

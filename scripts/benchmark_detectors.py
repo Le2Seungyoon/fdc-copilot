@@ -1,7 +1,8 @@
 """Detector benchmark on the three leave-one-run-out folds (H04): accuracy, agent routing load and latency in one table.
 
 Usage:
-  python scripts/benchmark_detectors.py [--detectors all|a,b] [--route-high 6] [--wandb] [--hypothesis H04]
+  python scripts/benchmark_detectors.py [--detectors all|a,b] [--preprocess pooled,run-centered]
+                                        [--route-high 6] [--wandb] [--hypothesis H04] [--merge]
 
 Writes results/detect/loro3-v1/benchmark.json and prints a markdown table. Selection rule (H04):
 missed faults <= 1 and no single-value fold (every wafer passed or every wafer alarmed), then lowest
@@ -22,11 +23,8 @@ from fdc_copilot.config import ROOT, load_env, load_settings
 from fdc_copilot.data.features import wafer_summary
 from fdc_copilot.data.lam import load_lam
 from fdc_copilot.data.split import PREPROCESS, PROTOCOL, fold_data, folds as all_folds
-from fdc_copilot.detect.pyod_scan import PYOD_CANDIDATES
-from fdc_copilot.detect.registry import DETECTORS
+from fdc_copilot.detect.registry import DETECTORS, family
 from fdc_copilot.evaluation.metrics import ROUTE_HIGH, evaluate
-
-PYOD_NAMES = set(PYOD_CANDIDATES)
 
 
 def feature_latency_ms(ws, repeats: int = 5) -> dict[str, float]:
@@ -54,6 +52,8 @@ def main() -> int:
     ap.add_argument("--route-high", type=float, default=ROUTE_HIGH)
     ap.add_argument("--wandb", action="store_true")
     ap.add_argument("--hypothesis")
+    ap.add_argument("--merge", action="store_true",
+                    help="keep the other runs already in benchmark.json and replace only the runs scored now")
     ap.add_argument("--data", default=ROOT / load_settings()["lam_etch"]["machine_file"])
     args = ap.parse_args()
 
@@ -112,7 +112,7 @@ def main() -> int:
                       for r in results},
         })
         if args.wandb:
-            config = {"detector": name, "family": "pyod" if name in PYOD_NAMES else "statistical",
+            config = {"detector": name, "family": family(name),
                       "preprocess": pp, "protocol": PROTOCOL, "route_high": args.route_high, "machine": machine(),
                       "feature_latency_p50_ms": feat["p50"]}
             log_run(run_name, group, config, lb, build_run_card(config, card_folds[pp], args.data),
@@ -120,8 +120,12 @@ def main() -> int:
 
     out = ROOT / "results" / "detect" / PROTOCOL / "benchmark.json"
     out.parent.mkdir(parents=True, exist_ok=True)
+    saved = rows
+    if args.merge and out.exists():
+        new = {r["run"] for r in rows}
+        saved = [r for r in json.loads(out.read_text(encoding="utf-8"))["rows"] if r["run"] not in new] + rows
     out.write_text(json.dumps({"route_high": args.route_high, "machine": machine(), "feature_latency_ms": feat,
-                               "rows": rows}, indent=2, ensure_ascii=False), encoding="utf-8")
+                               "rows": saved}, indent=2, ensure_ascii=False), encoding="utf-8")
 
     print(f"machine: {machine()}")
     print(f"feature extraction per wafer: p50 {feat['p50']:.2f} ms (common to all detectors)")

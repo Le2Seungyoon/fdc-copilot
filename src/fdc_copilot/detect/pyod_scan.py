@@ -28,18 +28,20 @@ from fdc_copilot.detect.pca import safe_scale
 
 
 class PyODDetector:
-    def __init__(self, name: str, make: Callable, quantile: float = 0.99, n_splits: int = 5):
+    def __init__(self, name: str, make: Callable, quantile: float = 0.99, n_splits: int = 5,
+                 rel_floor: float = 0.0):
         self.name = name
         self.make = make
         self.quantile = quantile
         self.n_splits = n_splits
+        self.rel_floor = rel_floor
 
     def _standardize(self, X: np.ndarray) -> np.ndarray:
         return (np.atleast_2d(X) - self.mean_) / self.scale_
 
     def fit(self, reference: np.ndarray, calib: np.ndarray) -> "PyODDetector":
         self.mean_ = reference.mean(0)
-        self.scale_ = safe_scale(self.mean_, reference.std(0))
+        self.scale_ = safe_scale(self.mean_, reference.std(0), self.rel_floor)
         Z = self._standardize(reference)
         oof = np.empty(len(Z))
         for train, held in KFold(self.n_splits, shuffle=True, random_state=0).split(Z):

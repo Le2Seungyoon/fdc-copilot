@@ -48,3 +48,7 @@
 | H05 | [실험별 중심 맞추기](H05-run-centered-reference.md) | 채택 (사후 기준) |
 | H06 | [PyOD 후보 확장](H06-pyod-candidates.md) | 기각 (사후 기준) |
 | H07 | [고차원용 후보 (ABOD, PCA+MCD, Feature Bagging)](H07-highdim-candidates.md) | 기각 (pca-mcd는 다음 후보로 남김) |
+| H08 | [특징별 스케일 하한](H08-scale-floor.md) | 기각 (오경보는 줄지만 놓친 fault가 늚) |
+| H09 | [최대 \|z\| OR 결합](H09-max-z-or.md) | 기각 |
+| H10 | [pca-mcd 이동 창](H10-mcd-moving-window.md) | 기각 |
+| H11 | [RBF 커널 폭](H11-kernel-width.md) | 기각 (포화는 풀림) |
