@@ -7,9 +7,15 @@ Limits come from out-of-fold scores: with fewer wafers than features, in-sample 
 from collections.abc import Callable
 
 import numpy as np
+from pyod.models.copod import COPOD
 from pyod.models.ecod import ECOD
+from pyod.models.gmm import GMM
+from pyod.models.hbos import HBOS
 from pyod.models.iforest import IForest
+from pyod.models.inne import INNE
 from pyod.models.knn import KNN
+from pyod.models.kpca import KPCA
+from pyod.models.loda import LODA
 from pyod.models.lof import LOF
 from pyod.models.ocsvm import OCSVM
 from sklearn.model_selection import KFold
@@ -53,4 +59,10 @@ PYOD_CANDIDATES: dict[str, Callable[[], PyODDetector]] = {
     "lof-default": lambda: PyODDetector("lof-default", LOF),
     "knn-default": lambda: PyODDetector("knn-default", KNN),
     "ecod-default": lambda: PyODDetector("ecod-default", ECOD),
+    "copod-default": lambda: PyODDetector("copod-default", COPOD),
+    "hbos-default": lambda: PyODDetector("hbos-default", HBOS),
+    "kpca-default": lambda: PyODDetector("kpca-default", lambda: KPCA(random_state=0)),
+    "gmm-default": lambda: PyODDetector("gmm-default", lambda: GMM(random_state=0)),
+    "loda-default": lambda: PyODDetector("loda-default", lambda: LODA(random_state=0)),
+    "inne-default": lambda: PyODDetector("inne-default", lambda: INNE(random_state=0)),
 }

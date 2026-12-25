@@ -66,6 +66,7 @@ def log_run(
         config=config,
         tags=[*tags, *([f"hypothesis={hypothesis}"] if hypothesis else [])],
     )
+    run.log(metrics)  # one history point, so workspace panels show each run's value
     run.summary.update(metrics)
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "run_card.json"

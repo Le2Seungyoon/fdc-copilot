@@ -14,6 +14,22 @@
 | agent trace | agent와 도구 함수는 `@weave.op`로 Weave에 기록한다. agent 버전 비교는 Weave Evaluations로 한다 |
 | HPO | wandb sweep 또는 optuna. 탐색 범위는 기본값을 감싸야 하고, 축을 움직이면 결과가 실제로 변하는지 확인한다 |
 
+## 평가 분할
+
+`loro3-v1` (`fdc_copilot.data.split`): 회차 3개(29, 31, 33)를 하나씩 대상 회차로 두는 3 fold다.
+
+- 기준 데이터는 나머지 두 회차의 정상 웨이퍼다.
+- 대상 회차의 첫 정상 5장은 보정용이고 평가에서 뺀다.
+- 평가 웨이퍼는 113장(정상 92, fault 21)이다.
+- 리더보드 값은 3 fold 평균이다. 놓친 fault는 3 fold 합계도 함께 본다.
+
+탐지기 선정 규칙은 [H04](H04-detector-benchmark.md#무엇이-답인가)를 따른다.
+
+1. 놓친 fault ≤ 1
+2. 단일값 판정 없음
+3. agent 호출률이 낮은 것
+4. 동률이면 지연 p95가 낮은 것
+
 ## 고도화 절차
 
 ```
@@ -28,3 +44,6 @@
 | H01 | [적응형 PCA](H01-adaptive-pca.md) | 세팅 필요 |
 | H02 | [규칙 검증 B](H02-rule-verifier.md) | 세팅 필요 |
 | H03 | [agent 검증 C](H03-agent-verifier.md) | 세팅 필요 |
+| H04 | [탐지기 기준선](H04-detector-benchmark.md) | 기준선 (판정 없음) |
+| H05 | [실험별 중심 맞추기](H05-run-centered-reference.md) | 채택 (사후 기준) |
+| H06 | [PyOD 후보 확장](H06-pyod-candidates.md) | 기각 (사후 기준) |

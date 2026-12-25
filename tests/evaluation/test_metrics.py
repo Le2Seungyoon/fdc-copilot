@@ -33,6 +33,22 @@ def test_evaluate_fold_counts():
     assert r.missed == ["TCP +1"] and r.pr_auc == pytest.approx(0.75)
 
 
+def test_ranking_and_routing_fields():
+    # normals 2.0, 0.5, 7.0 ; faults 3.0, 0.1, 9.0
+    r = evaluate_fold(Const([2, 0.5, 7, 3, 0.1, 9]), _fd([False, False, False, True, True, True]), route_high=6)
+    assert r.weakest_fault == pytest.approx(0.1)
+    assert r.fa_at_full_recall == 3          # every normal scores at or above the weakest fault
+    assert r.n_escalated == 2                # 2.0 and 3.0 sit between the limit and the direct cut
+    assert (r.n_direct, r.direct_normal) == (2, 1)
+    assert 0 < r.roc_auc < 1 and r.fit_s >= 0 and r.latency_ms == {}
+
+
+def test_timing_reports_percentiles():
+    r = evaluate_fold(Const([2, 0.5, 3, 0.1]), _fd([False, False, True, True]), timing=True)
+    assert set(r.latency_ms) == {"p50", "p95", "max"}
+    assert 0 <= r.latency_ms["p50"] <= r.latency_ms["p95"] <= r.latency_ms["max"]
+
+
 def test_summary_totals_pool_counts():
     a = FoldResult("a", 1, 10, 2, 2, 1.0, 1.0, [])
     b = FoldResult("b", 9, 30, 1, 2, 0.5, 0.5, ["x"])
