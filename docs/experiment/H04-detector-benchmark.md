@@ -82,6 +82,43 @@ T²/SPE(PCA) 계열을 기준선으로 두고, 여러 방법론을 같은 지표
 
 원본은 `results/detect/loro3-v1/benchmark.json`이다. fold별 값이 들어 있다.
 
+### 추가: 전통 T²/SPE (2026-12-11)
+
+위 PCA 탐지기들은 두 가지를 전통 방식과 다르게 쓴다.
+- 점수: T²와 SPE를 합친 값, max(T²/한계, SPE/한계)
+- 한계: leave-one-out 경험적 한계
+
+교과서 방식과 어떻게 다른지 보려고 네 축을 나눠 비교했다.
+- 통계량: T²만, SPE만, 둘 중 하나
+- 한계: 통계식, 경험적(LOO)
+  - 통계식은 T²에 F분포, SPE에 Jackson–Mudholkar를 쓴다.
+  - 경험적(LOO)은 `PCAMonitor`의 방식이다.
+- 중심: 고정(static), 보정 웨이퍼로 다시 맞춤(recenter)
+- 전처리: pooled, run-centered
+
+실행은 `python scripts/classical_t2_spe.py`다. 리더보드(wandb)에는 남기지 않았다. 아래는 3 fold 합계다(fault 21장, 정상 92장).
+
+| 전처리 | 중심 | 한계 | 통계량 | 놓친 fault | 오경보 | agent 호출률 | 단일값 |
+|---|---|---|---|---|---|---|---|
+| pooled | recenter | 통계식 | T² | 14 | 1 (1%) | 4% | 예 |
+| pooled | recenter | 통계식 | SPE | 0 | 92 (100%) | 81% | 예 |
+| pooled | recenter | LOO | T² | 10 | 3 (3%) | 9% | |
+| pooled | recenter | LOO | SPE | 4 | 31 (34%) | 38% | |
+| pooled | recenter | LOO | T² 또는 SPE | 4 | 31 (34%) | 38% | (= `pca-recenter`) |
+| run-centered | recenter | 통계식 | T² | 6 | 1 (1%) | 9% | |
+| run-centered | recenter | 통계식 | SPE | 0 | 92 (100%) | 54% | 예 |
+| run-centered | recenter | LOO | T² | 5 | 21 (23%) | 24% | |
+| run-centered | recenter | LOO | SPE | 3 | 39 (42%) | 40% | |
+| run-centered | recenter | LOO | T² 또는 SPE | 3 | 39 (42%) | 40% | (= `pca-recenter+run-centered`) |
+
+- **중심 고정(static)은 모든 조합이 실패한다.** 오경보가 91~92장이거나, 한 fold 이상에서 단일값이 된다. 회차마다 평균이 달라서 다른 회차로 만든 기준이 맞지 않는다. 그래서 표에서는 뺐다.
+- **통계식 SPE 한계는 너무 낮다.** 통계식 한계는 약 14이고, LOO 한계는 40~100이다.
+  - 기준 웨이퍼가 약 70장, 특징이 76개다. 분산 90%에 주성분이 25~32개 필요해서, 학습 데이터의 잔차 고윳값이 실제보다 작게 나온다.
+  - 그래서 새 웨이퍼는 전부 한계를 넘는다. `PCAMonitor`가 LOO 한계를 쓰는 이유다.
+- **통계식 T² 한계는 높다(F분포, 약 85~123).** T²만으로는 fault를 5~14건 놓친다.
+- **"T² 또는 SPE"의 결과가 SPE만 쓴 것과 같다.** 이 데이터에서 탐지는 SPE가 한다. fault는 주로 정상 상관 구조가 깨지는 형태로 나타난다.
+- 정리하면, 교과서 T²/SPE(통계식 한계, 고정 기준)는 이 데이터에서 쓸 수 없다. 위 기준선 `pca-recenter`는 회차 보정과 LOO 한계를 더해 쓸 수 있게 만든 형태다.
+
 ## 관찰
 
 - 규칙을 통과한 기준선은 `lof-default` 하나다. agent 호출률은 44%다.
