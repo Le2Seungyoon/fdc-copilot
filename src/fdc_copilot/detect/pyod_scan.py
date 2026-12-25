@@ -7,8 +7,10 @@ Limits come from out-of-fold scores: with fewer wafers than features, in-sample 
 from collections.abc import Callable
 
 import numpy as np
+from pyod.models.abod import ABOD
 from pyod.models.copod import COPOD
 from pyod.models.ecod import ECOD
+from pyod.models.feature_bagging import FeatureBagging
 from pyod.models.gmm import GMM
 from pyod.models.hbos import HBOS
 from pyod.models.iforest import IForest
@@ -17,7 +19,9 @@ from pyod.models.knn import KNN
 from pyod.models.kpca import KPCA
 from pyod.models.loda import LODA
 from pyod.models.lof import LOF
+from pyod.models.mcd import MCD
 from pyod.models.ocsvm import OCSVM
+from sklearn.decomposition import PCA
 from sklearn.model_selection import KFold
 
 from fdc_copilot.detect.pca import safe_scale
@@ -53,6 +57,26 @@ class PyODDetector:
         return 1 + (raw - self.limit_) / self.spread_
 
 
+class PCAMCD:
+    """PCA down to 90% variance, then robust (MCD) Mahalanobis distance: a robust T2 without SPE.
+
+    MCD needs more samples than dimensions; with ~70 wafers and 76 features it cannot run on
+    the raw features.
+    """
+
+    def __init__(self, var_explained: float = 0.9, random_state: int = 0):
+        self.var_explained = var_explained
+        self.random_state = random_state
+
+    def fit(self, X: np.ndarray) -> "PCAMCD":
+        self.pca_ = PCA(n_components=self.var_explained, svd_solver="full").fit(X)
+        self.mcd_ = MCD(random_state=self.random_state).fit(self.pca_.transform(X))
+        return self
+
+    def decision_function(self, X: np.ndarray) -> np.ndarray:
+        return self.mcd_.decision_function(self.pca_.transform(X))
+
+
 PYOD_CANDIDATES: dict[str, Callable[[], PyODDetector]] = {
     "iforest-default": lambda: PyODDetector("iforest-default", lambda: IForest(random_state=0)),
     "ocsvm-default": lambda: PyODDetector("ocsvm-default", OCSVM),
@@ -65,4 +89,7 @@ PYOD_CANDIDATES: dict[str, Callable[[], PyODDetector]] = {
     "gmm-default": lambda: PyODDetector("gmm-default", lambda: GMM(random_state=0)),
     "loda-default": lambda: PyODDetector("loda-default", lambda: LODA(random_state=0)),
     "inne-default": lambda: PyODDetector("inne-default", lambda: INNE(random_state=0)),
+    "abod-default": lambda: PyODDetector("abod-default", ABOD),
+    "pca-mcd": lambda: PyODDetector("pca-mcd", PCAMCD),
+    "fbagging-lof": lambda: PyODDetector("fbagging-lof", lambda: FeatureBagging(random_state=0)),
 }

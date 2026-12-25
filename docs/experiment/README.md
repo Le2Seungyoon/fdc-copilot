@@ -47,3 +47,4 @@
 | H04 | [탐지기 기준선](H04-detector-benchmark.md) | 기준선 (판정 없음) |
 | H05 | [실험별 중심 맞추기](H05-run-centered-reference.md) | 채택 (사후 기준) |
 | H06 | [PyOD 후보 확장](H06-pyod-candidates.md) | 기각 (사후 기준) |
+| H07 | [고차원용 후보 (ABOD, PCA+MCD, Feature Bagging)](H07-highdim-candidates.md) | 기각 (pca-mcd는 다음 후보로 남김) |
