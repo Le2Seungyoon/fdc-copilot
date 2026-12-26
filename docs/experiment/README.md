@@ -61,3 +61,4 @@
 | H11 | [RBF 커널 폭](H11-kernel-width.md) | 기각 (포화는 풀림) |
 | H12 | [soft voting (점수 기하평균)](H12-soft-vote.md) | 채택: 전체 최선 `soft-adaptive+mcd`, 확장형 최선 `soft-mcd+mcdfloor0.3` |
 | H13 | [RF Load 도메인 규칙](H13-rfload-rule.md) | 기존 규칙으로는 기각, recall 우선 기준으로 채택 (확장형 recall 우선 변형) |
+| H14 | [agent가 만드는 규칙](H14-agent-rule-authoring.md) | 사전 등록 (세팅 필요) |
