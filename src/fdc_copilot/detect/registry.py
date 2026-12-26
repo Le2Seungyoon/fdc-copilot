@@ -1,4 +1,4 @@
-"""Every detector candidate by name: the statistical ladder, the PyOD scan and the variants of H08-H11."""
+"""Every detector candidate by name: the statistical ladder, the PyOD scan and the variants of H08-H12."""
 
 from collections.abc import Callable
 
@@ -9,7 +9,7 @@ from pyod.models.ocsvm import OCSVM
 
 from fdc_copilot.data.features import FEATURE_NAMES
 from fdc_copilot.detect.base import Detector
-from fdc_copilot.detect.combine import AdaptiveWindow, MaxOf
+from fdc_copilot.detect.combine import AdaptiveWindow, MaxOf, SoftVote
 from fdc_copilot.detect.pyod_scan import PCAMCD, PYOD_CANDIDATES, PyODDetector
 from fdc_copilot.detect.statistical import PCAAdaptive, PCARecenter, PCAStatic, UnivariateZ
 
@@ -48,9 +48,17 @@ for tag, g in {"0.1": 0.1, "0.01": 0.01}.items():
     DETECTORS[f"kpca@gamma{tag}"] = lambda g=g, tag=tag: PyODDetector(
         f"kpca@gamma{tag}", lambda: KPCA(gamma=g / N_FEATURES, random_state=0))
 
+# H12: soft voting (equal-weight geometric mean of ratio-to-limit scores)
+DETECTORS["soft-mcd+mcdfloor0.3"] = lambda: SoftVote(
+    "soft-mcd+mcdfloor0.3", [DETECTORS["pca-mcd"], DETECTORS["pca-mcd@floor0.3"]])
+DETECTORS["soft-adaptive+mcd"] = lambda: SoftVote(
+    "soft-adaptive+mcd", [DETECTORS["pca-adaptive"], DETECTORS["pca-mcd"]])
+
 _PYOD_BASES = ("pca-mcd", "knn", "lof", "ocsvm", "kpca")
 
 
 def family(name: str) -> str:
-    """'pyod' for PyOD-based candidates (including their variants), else 'statistical'."""
+    """'ensemble' for soft votes, 'pyod' for PyOD-based candidates (and variants), else 'statistical'."""
+    if name.startswith("soft-"):
+        return "ensemble"
     return "pyod" if name in PYOD_CANDIDATES or name.startswith(_PYOD_BASES) else "statistical"

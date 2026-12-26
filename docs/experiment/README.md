@@ -30,6 +30,13 @@
 3. agent 호출률이 낮은 것
 4. 동률이면 지연 p95가 낮은 것
 
+트랙은 두 개다([H12](H12-soft-vote.md)부터).
+
+| 트랙 | 대상 | 현재 최선 (run-centered) |
+|---|---|---|
+| 전체 | 모든 탐지기 | `soft-adaptive+mcd`: 놓친 fault 0, agent 호출 16.8% |
+| 확장형 | 고정 기준으로 추론만 하는 탐지기 (기준 데이터가 늘어도 추론 비용 일정, 웨이퍼마다 재학습 없음) | `soft-mcd+mcdfloor0.3`: 놓친 fault 1, agent 호출 24.0% |
+
 ## 고도화 절차
 
 ```
@@ -52,3 +59,4 @@
 | H09 | [최대 \|z\| OR 결합](H09-max-z-or.md) | 기각 |
 | H10 | [pca-mcd 이동 창](H10-mcd-moving-window.md) | 기각 |
 | H11 | [RBF 커널 폭](H11-kernel-width.md) | 기각 (포화는 풀림) |
+| H12 | [soft voting (점수 기하평균)](H12-soft-vote.md) | 채택: 전체 최선 `soft-adaptive+mcd`, 확장형 최선 `soft-mcd+mcdfloor0.3` |

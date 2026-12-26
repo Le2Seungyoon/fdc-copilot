@@ -55,8 +55,20 @@ class PyODDetector:
         return self
 
     def score(self, X_eval: np.ndarray) -> np.ndarray:
-        raw = self.model_.decision_function(self._standardize(np.atleast_2d(X_eval) + self.shift_))
-        return 1 + (raw - self.limit_) / self.spread_
+        return 1 + (self._raw(X_eval) - self.limit_) / self.spread_
+
+    def _raw(self, X_eval: np.ndarray) -> np.ndarray:
+        return self.model_.decision_function(self._standardize(np.atleast_2d(X_eval) + self.shift_))
+
+    def ratio(self, X_eval: np.ndarray) -> np.ndarray:
+        """Raw score / limit, for detectors whose raw score is a non-negative distance (e.g. pca-mcd).
+
+        Same alarm (> 1) as score(), but on the ratio scale of the PCA detectors, so the two can be
+        averaged. Not meaningful for raw scores that can be negative (IForest, OCSVM).
+        """
+        if self.limit_ <= 0:
+            raise ValueError(f"{self.name}: ratio needs a positive limit, got {self.limit_}")
+        return self._raw(X_eval) / self.limit_
 
 
 class PCAMCD:

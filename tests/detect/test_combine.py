@@ -1,6 +1,6 @@
 import numpy as np
 
-from fdc_copilot.detect.combine import AdaptiveWindow, MaxOf
+from fdc_copilot.detect.combine import AdaptiveWindow, MaxOf, SoftVote
 from fdc_copilot.detect.pca import safe_scale
 from fdc_copilot.detect.registry import DETECTORS
 from fdc_copilot.detect.statistical import PCARecenter, UnivariateZ
@@ -21,6 +21,24 @@ def test_max_of_is_elementwise_max_of_members():
     a = PCARecenter().fit(R, R[:5]).score(X)
     b = UnivariateZ().fit(R, R[:5]).score(X)
     np.testing.assert_allclose(both, np.maximum(a, b))
+
+
+def test_soft_vote_is_weighted_geometric_mean_of_ratios():
+    rng = np.random.default_rng(2)
+    R, X = rng.normal(size=(60, 8)), rng.normal(size=(10, 8))
+    a = PCARecenter().fit(R, R[:5]).score(X)
+    b = UnivariateZ().fit(R, R[:5]).score(X)
+    sv = SoftVote("s", [PCARecenter, UnivariateZ], weights=[3, 1]).fit(R, R[:5]).score(X)
+    np.testing.assert_allclose(sv, a**0.75 * b**0.25)
+
+
+def test_pyod_ratio_alarms_with_score():
+    from fdc_copilot.detect.pyod_scan import PYOD_CANDIDATES
+
+    rng = np.random.default_rng(3)
+    R, X = rng.normal(size=(80, 6)), rng.normal(size=(20, 6)) * 2
+    d = PYOD_CANDIDATES["pca-mcd"]().fit(R, R[:5])
+    np.testing.assert_array_equal(d.ratio(X) > 1, d.score(X) > 1)
 
 
 def test_adaptive_window_follows_a_slow_level_shift():

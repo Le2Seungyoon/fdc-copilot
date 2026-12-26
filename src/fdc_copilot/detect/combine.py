@@ -22,6 +22,30 @@ class MaxOf:
         return np.max([m.score(X_eval) for m in self.members_], axis=0)
 
 
+class SoftVote:
+    """Weighted geometric mean of member ratio-to-limit scores; > 1 is an alarm.
+
+    Members are compared on the ratio scale (1 at each member's own limit): a member's ratio()
+    is used when it has one (PyOD distances), else its score() (the PCA detectors are ratios
+    already). A wafer one member flags far above its limit can outvote another member just
+    under its limit, and the other way round, which hard AND/OR cannot do.
+    """
+
+    def __init__(self, name: str, makers: list[Callable[[], Detector]], weights: list[float] | None = None):
+        self.name = name
+        self.makers = makers
+        w = np.ones(len(makers)) if weights is None else np.asarray(weights, dtype=float)
+        self.weights = w / w.sum()
+
+    def fit(self, reference: np.ndarray, calib: np.ndarray) -> "SoftVote":
+        self.members_ = [make().fit(reference, calib) for make in self.makers]
+        return self
+
+    def score(self, X_eval: np.ndarray) -> np.ndarray:
+        logs = [np.log(np.maximum(getattr(m, "ratio", m.score)(X_eval), 1e-12)) for m in self.members_]
+        return np.exp(np.tensordot(self.weights, np.array(logs), axes=1))
+
+
 class AdaptiveWindow:
     """Moving-window version of any detector, the same scheme as PCAAdaptive.
 
