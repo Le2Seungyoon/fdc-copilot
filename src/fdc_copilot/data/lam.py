@@ -33,6 +33,8 @@ class Wafer:
     order: int
     fault: str | None
     trace: np.ndarray
+    oes: np.ndarray | None = None  # OES rows x 129 peak areas (no time axis), see data.spectra
+    rfm: np.ndarray | None = None  # RFM rows x 70 channels (TIME column dropped)
 
     @property
     def family(self) -> str | None:

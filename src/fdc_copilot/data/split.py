@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from fdc_copilot.data.features import summary_matrix
+from fdc_copilot.data.features import DEFAULT_BLOCKS, summary_matrix
 from fdc_copilot.data.lam import Wafer
 
 RUNS: tuple[str, ...] = ("29", "31", "33")
@@ -62,7 +62,8 @@ def center_runs(X: np.ndarray, runs: list[str]) -> np.ndarray:
     return out + X.mean(0)
 
 
-def fold_data(ws: list[Wafer], fold: Fold, n_calib: int = N_CALIB, preprocess: str = "pooled") -> FoldData:
+def fold_data(ws: list[Wafer], fold: Fold, n_calib: int = N_CALIB, preprocess: str = "pooled",
+              blocks: tuple[str, ...] = DEFAULT_BLOCKS) -> FoldData:
     if preprocess not in PREPROCESS:
         raise ValueError(f"preprocess must be one of {PREPROCESS}, got {preprocess!r}")
     reference = [w for w in ws if w.experiment in fold.reference_runs and w.fault is None]
@@ -70,7 +71,7 @@ def fold_data(ws: list[Wafer], fold: Fold, n_calib: int = N_CALIB, preprocess: s
     calib = [w for w in target if w.fault is None][:n_calib]
     calib_names = {w.name for w in calib}
     eval_wafers = [w for w in target if w.name not in calib_names]
-    R = summary_matrix(reference)
+    R = summary_matrix(reference, blocks)
     if preprocess == "run-centered":
         R = center_runs(R, [w.experiment for w in reference])
-    return FoldData(fold, R, summary_matrix(calib), eval_wafers, summary_matrix(eval_wafers))
+    return FoldData(fold, R, summary_matrix(calib, blocks), eval_wafers, summary_matrix(eval_wafers, blocks))

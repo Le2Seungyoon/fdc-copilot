@@ -1,4 +1,10 @@
-"""Wafer summary features: per recipe step, mean and std of each sensor."""
+"""Wafer summary features.
+
+EV block (default): per recipe step, mean and std of each engineering sensor.
+OES and RFM blocks (H15): mean and std of each channel over the whole trace, since OES has no
+time axis. Blocks are concatenated in the order given; EV always comes first so that column
+indices from FEATURE_NAMES / FEATURE_SENSOR stay valid for the EV part.
+"""
 
 from collections.abc import Sequence
 
@@ -14,6 +20,9 @@ FEATURE_NAMES: tuple[str, ...] = tuple(
 FEATURE_SENSOR: np.ndarray = np.array([n.split("|")[0] for n in FEATURE_NAMES])
 _COLS = [VARIABLES.index(s) for s in SENSORS]
 
+BLOCKS: tuple[str, ...] = ("ev", "oes", "rfm")
+DEFAULT_BLOCKS: tuple[str, ...] = ("ev",)
+
 
 def wafer_summary(w: Wafer, steps: tuple[int, ...] = STEPS) -> np.ndarray:
     out = []
@@ -25,5 +34,25 @@ def wafer_summary(w: Wafer, steps: tuple[int, ...] = STEPS) -> np.ndarray:
     return np.concatenate(out)
 
 
-def summary_matrix(ws: Sequence[Wafer]) -> np.ndarray:
-    return np.vstack([wafer_summary(w) for w in ws])
+def _trace_summary(w: Wafer, block: str) -> np.ndarray:
+    t = getattr(w, block)
+    if t is None:
+        raise ValueError(f"{w.name}: no {block} trace attached (see data.spectra.attach)")
+    return np.concatenate([t.mean(0), t.std(0)])
+
+
+def block_summary(w: Wafer, blocks: Sequence[str] = DEFAULT_BLOCKS) -> np.ndarray:
+    if bad := [b for b in blocks if b not in BLOCKS]:
+        raise ValueError(f"unknown feature blocks {bad}; choose from {BLOCKS}")
+    if blocks[0] != "ev":
+        raise ValueError("the EV block must come first")
+    return np.concatenate([wafer_summary(w) if b == "ev" else _trace_summary(w, b) for b in blocks])
+
+
+def summary_matrix(ws: Sequence[Wafer], blocks: Sequence[str] = DEFAULT_BLOCKS) -> np.ndarray:
+    return np.vstack([block_summary(w, blocks) for w in ws])
+
+
+def parse_blocks(spec: str) -> tuple[str, ...]:
+    """'ev+oes+rfm' -> ('ev', 'oes', 'rfm')."""
+    return tuple(spec.split("+"))

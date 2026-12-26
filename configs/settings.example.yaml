@@ -7,6 +7,8 @@ data:
 
 lam_etch:
   machine_file: data/raw/lam_etch/MACHINE_Data.mat   # Eigenvector LAM 9600 metal etch, engineering variables
+  oes_file: data/raw/lam_etch/OES_DATA.mat           # same wafers minus 3: optical emission, 43 peaks x 3 views
+  rfm_file: data/raw/lam_etch/RFM_DATA.mat           # same wafers minus 3: RF monitor, 70 channels
   experiments: ["29", "31", "33"]                    # 3rd-4th chars of the wafer name, e.g. l2901 -> 29
   steps: [4, 5]                                      # recipe steps present in the file (main etch)
   exclude_wafers: [l3125]                            # normal wafer with only 3 samples

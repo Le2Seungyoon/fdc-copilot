@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 import numpy as np
 from sklearn.metrics import average_precision_score, roc_auc_score
 
+from fdc_copilot.data.features import DEFAULT_BLOCKS
 from fdc_copilot.data.lam import Wafer
 from fdc_copilot.data.split import Fold, FoldData, fold_data
 from fdc_copilot.detect.base import Detector
@@ -101,8 +102,9 @@ def evaluate_fold(detector: Detector, fd: FoldData, route_high: float = ROUTE_HI
 
 def evaluate(make: Callable[[], Detector], ws: list[Wafer], folds: list[Fold],
              route_high: float = ROUTE_HIGH, timing: bool = False,
-             preprocess: str = "pooled") -> list[FoldResult]:
-    return [evaluate_fold(make(), fold_data(ws, f, preprocess=preprocess), route_high, timing) for f in folds]
+             preprocess: str = "pooled", blocks: tuple[str, ...] = DEFAULT_BLOCKS) -> list[FoldResult]:
+    return [evaluate_fold(make(), fold_data(ws, f, preprocess=preprocess, blocks=blocks), route_high, timing)
+            for f in folds]
 
 
 def summary_metrics(results: list[FoldResult]) -> dict[str, float]:

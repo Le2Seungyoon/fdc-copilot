@@ -2,11 +2,16 @@
 
 Usage:
   python scripts/benchmark_detectors.py [--detectors all|a,b] [--preprocess pooled,run-centered]
-                                        [--route-high 6] [--wandb] [--hypothesis H04] [--merge]
+                                        [--features ev,ev+oes,ev+rfm,ev+oes+rfm] [--wafers all|common]
+                                        [--route-high 6] [--wandb] [--hypothesis H04] [--merge] [--out benchmark.json]
 
-Writes results/detect/loro3-v1/benchmark.json and prints a markdown table. Selection rule (H04):
+Writes results/detect/loro3-v1/<out> (default benchmark.json) and prints a markdown table. Selection rule (H04):
 missed faults <= 1 and no single-value fold (every wafer passed or every wafer alarmed), then lowest
 agent escalation rate, then lowest p95 scoring latency.
+
+H15: --features adds OES / RFM summary blocks after the EV block; --wafers common keeps only the
+123 wafers present in all three files, so every feature set is compared on the same wafers. Runs
+scored that way are named `<detector>[+<preprocess>]@<features>`.
 """
 
 import argparse
@@ -20,8 +25,9 @@ from statistics import mean
 import numpy as np
 
 from fdc_copilot.config import ROOT, load_env, load_settings
-from fdc_copilot.data.features import wafer_summary
+from fdc_copilot.data.features import parse_blocks, wafer_summary
 from fdc_copilot.data.lam import load_lam
+from fdc_copilot.data.spectra import attach, load_oes, load_rfm
 from fdc_copilot.data.split import PREPROCESS, PROTOCOL, fold_data, folds as all_folds
 from fdc_copilot.detect.registry import DETECTORS, family
 from fdc_copilot.evaluation.metrics import ROUTE_HIGH, evaluate
@@ -54,7 +60,13 @@ def main() -> int:
     ap.add_argument("--hypothesis")
     ap.add_argument("--merge", action="store_true",
                     help="keep the other runs already in benchmark.json and replace only the runs scored now")
-    ap.add_argument("--data", default=ROOT / load_settings()["lam_etch"]["machine_file"])
+    ap.add_argument("--features", default="ev",
+                    help="comma-separated feature sets, each a '+'-joined list of blocks starting with ev")
+    ap.add_argument("--wafers", default="all", choices=("all", "common"),
+                    help="common: only wafers present in the EV, OES and RFM files")
+    ap.add_argument("--out", default="benchmark.json")
+    settings = load_settings()["lam_etch"]
+    ap.add_argument("--data", default=ROOT / settings["machine_file"])
     args = ap.parse_args()
 
     names = list(DETECTORS) if args.detectors == "all" else args.detectors.split(",")
@@ -67,19 +79,29 @@ def main() -> int:
         print(f"unknown preprocess: {', '.join(bad)} (choose from {', '.join(PREPROCESS)})", file=sys.stderr)
         return 2
 
+    feature_sets = [parse_blocks(f) for f in args.features.split(",")]
     ws = load_lam(args.data)
+    if args.wafers == "common" or any(len(b) > 1 for b in feature_sets):
+        if args.wafers != "common":
+            print("OES / RFM blocks need --wafers common", file=sys.stderr)
+            return 2
+        ws = attach(ws, load_oes(ROOT / settings["oes_file"]), load_rfm(ROOT / settings["rfm_file"]))
     folds = all_folds()
     feat = feature_latency_ms(ws)
     if args.wandb:
         from fdc_copilot.tracking import build_run_card, data_version, log_run
 
         group = f"detect-bench|{PROTOCOL}|{data_version(args.data)}"
-        card_folds = {pp: [fold_data(ws, f, preprocess=pp) for f in folds] for pp in preprocess}
+        card_folds = {(pp, b): [fold_data(ws, f, preprocess=pp, blocks=b) for f in folds]
+                      for pp in preprocess for b in feature_sets}
 
     rows = []
-    for pp, name in [(pp, name) for pp in preprocess for name in names]:
+    for pp, blocks, name in [(pp, b, name) for pp in preprocess for b in feature_sets for name in names]:
         run_name = name if pp == "pooled" else f"{name}+{pp}"
-        results = evaluate(DETECTORS[name], ws, folds, route_high=args.route_high, timing=True, preprocess=pp)
+        if args.wafers == "common":
+            run_name += "@" + "+".join(blocks)
+        results = evaluate(DETECTORS[name], ws, folds, route_high=args.route_high, timing=True, preprocess=pp,
+                           blocks=blocks)
         missed = [f for r in results for f in r.missed]
         # a fold where every wafer gets the same call (all pass or all alarm) is a guess, not a detector
         single = any(r.fa_alarms + r.fault_hits in (0, r.n_normal + r.n_fault) for r in results)
@@ -102,6 +124,8 @@ def main() -> int:
             "run": run_name,
             "detector": name,
             "preprocess": pp,
+            "features": "+".join(blocks),
+            "wafers": args.wafers,
             **{k.removeprefix("leaderboard/"): v for k, v in lb.items()},
             "missed_faults": missed,
             "missed_families": dict(Counter(f.split()[0] for f in missed)),
@@ -113,12 +137,12 @@ def main() -> int:
         })
         if args.wandb:
             config = {"detector": name, "family": family(name),
-                      "preprocess": pp, "protocol": PROTOCOL, "route_high": args.route_high, "machine": machine(),
+                      "preprocess": pp, "features": "+".join(blocks), "wafers": args.wafers, "protocol": PROTOCOL, "route_high": args.route_high, "machine": machine(),
                       "feature_latency_p50_ms": feat["p50"]}
-            log_run(run_name, group, config, lb, build_run_card(config, card_folds[pp], args.data),
+            log_run(run_name, group, config, lb, build_run_card(config, card_folds[(pp, blocks)], args.data),
                     hypothesis=args.hypothesis)
 
-    out = ROOT / "results" / "detect" / PROTOCOL / "benchmark.json"
+    out = ROOT / "results" / "detect" / PROTOCOL / args.out
     out.parent.mkdir(parents=True, exist_ok=True)
     saved = rows
     if args.merge and out.exists():
