@@ -41,6 +41,22 @@ def test_pyod_ratio_alarms_with_score():
     np.testing.assert_array_equal(d.ratio(X) > 1, d.score(X) > 1)
 
 
+def test_sensor_rule_watches_only_its_sensors():
+    from fdc_copilot.data.features import FEATURE_NAMES, FEATURE_SENSOR
+    from fdc_copilot.detect.statistical import SensorRule
+
+    rng = np.random.default_rng(4)
+    d = len(FEATURE_NAMES)
+    R = rng.normal(100, 1, size=(80, d))
+    X = np.repeat(R[:1], 3, axis=0)
+    rf = np.where(FEATURE_SENSOR == "RF Load")[0][0]
+    other = np.where(FEATURE_SENSOR != "RF Load")[0][0]
+    X[1, rf] += 20
+    X[2, other] += 20
+    s = SensorRule("r", ("RF Load",), c=1.5).fit(R, R[:5]).score(X)
+    assert s[1] > 1 and s[2] < s[1] and s[2] == s[0]
+
+
 def test_adaptive_window_follows_a_slow_level_shift():
     rng = np.random.default_rng(1)
     R = rng.normal(size=(60, 6))

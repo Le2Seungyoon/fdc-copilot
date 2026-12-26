@@ -1,4 +1,4 @@
-"""Every detector candidate by name: the statistical ladder, the PyOD scan and the variants of H08-H12."""
+"""Every detector candidate by name: the statistical ladder, the PyOD scan and the variants of H08-H13."""
 
 from collections.abc import Callable
 
@@ -11,7 +11,7 @@ from fdc_copilot.data.features import FEATURE_NAMES
 from fdc_copilot.detect.base import Detector
 from fdc_copilot.detect.combine import AdaptiveWindow, MaxOf, SoftVote
 from fdc_copilot.detect.pyod_scan import PCAMCD, PYOD_CANDIDATES, PyODDetector
-from fdc_copilot.detect.statistical import PCAAdaptive, PCARecenter, PCAStatic, UnivariateZ
+from fdc_copilot.detect.statistical import PCAAdaptive, PCARecenter, PCAStatic, SensorRule, UnivariateZ
 
 N_FEATURES = len(FEATURE_NAMES)
 
@@ -54,6 +54,11 @@ DETECTORS["soft-mcd+mcdfloor0.3"] = lambda: SoftVote(
 DETECTORS["soft-adaptive+mcd"] = lambda: SoftVote(
     "soft-adaptive+mcd", [DETECTORS["pca-adaptive"], DETECTORS["pca-mcd"]])
 
+# H13: RF Load domain rule (c = 1.5) OR the scalable soft vote
+DETECTORS["rule-rfload"] = lambda: SensorRule("rule-rfload", ("RF Load",), c=1.5)
+DETECTORS["soft-mcd+mcdfloor0.3|rfload"] = lambda: MaxOf(
+    "soft-mcd+mcdfloor0.3|rfload", DETECTORS["soft-mcd+mcdfloor0.3"], DETECTORS["rule-rfload"])
+
 _PYOD_BASES = ("pca-mcd", "knn", "lof", "ocsvm", "kpca")
 
 
@@ -61,4 +66,6 @@ def family(name: str) -> str:
     """'ensemble' for soft votes, 'pyod' for PyOD-based candidates (and variants), else 'statistical'."""
     if name.startswith("soft-"):
         return "ensemble"
+    if name.startswith("rule-"):
+        return "rule"
     return "pyod" if name in PYOD_CANDIDATES or name.startswith(_PYOD_BASES) else "statistical"
