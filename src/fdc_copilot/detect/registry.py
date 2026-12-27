@@ -1,4 +1,4 @@
-"""Every detector candidate by name: the statistical ladder, the PyOD scan and the variants of H08-H13."""
+"""Every detector candidate by name: the statistical ladder, the PyOD scan and the variants of H08-H16."""
 
 from collections.abc import Callable
 
@@ -9,7 +9,7 @@ from pyod.models.ocsvm import OCSVM
 
 from fdc_copilot.data.features import FEATURE_NAMES
 from fdc_copilot.detect.base import Detector
-from fdc_copilot.detect.combine import AdaptiveWindow, MaxOf, SoftVote
+from fdc_copilot.detect.combine import AdaptiveWindow, Blockwise, MaxOf, SoftVote
 from fdc_copilot.detect.pyod_scan import PCAMCD, PYOD_CANDIDATES, PyODDetector
 from fdc_copilot.detect.statistical import PCAAdaptive, PCARecenter, PCAStatic, SensorRule, UnivariateZ
 
@@ -59,12 +59,18 @@ DETECTORS["rule-rfload"] = lambda: SensorRule("rule-rfload", ("RF Load",), c=1.5
 DETECTORS["soft-mcd+mcdfloor0.3|rfload"] = lambda: MaxOf(
     "soft-mcd+mcdfloor0.3|rfload", DETECTORS["soft-mcd+mcdfloor0.3"], DETECTORS["rule-rfload"])
 
+# H16: one detector per sensor block (EV / OES / RFM), combined by geometric mean or max
+for base in ("soft-adaptive+mcd", "soft-mcd+mcdfloor0.3"):
+    for comb in ("gmean", "max"):
+        DETECTORS[f"block-{comb}:{base}"] = lambda base=base, comb=comb: Blockwise(
+            f"block-{comb}:{base}", DETECTORS[base], combine=comb)
+
 _PYOD_BASES = ("pca-mcd", "knn", "lof", "ocsvm", "kpca")
 
 
 def family(name: str) -> str:
     """'ensemble' for soft votes, 'pyod' for PyOD-based candidates (and variants), else 'statistical'."""
-    if name.startswith("soft-"):
+    if name.startswith(("soft-", "block-")):
         return "ensemble"
     if name.startswith("rule-"):
         return "rule"

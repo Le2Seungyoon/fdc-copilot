@@ -1,4 +1,5 @@
 import numpy as np
+import pytest
 
 from fdc_copilot.detect.combine import AdaptiveWindow, MaxOf, SoftVote
 from fdc_copilot.detect.pca import safe_scale
@@ -75,3 +76,23 @@ def test_variants_run_on_fold(lam_path):
     for name in ("pca-recenter@floor0.3", "pca-mcd|maxz", "kpca@gamma0.1", "ocsvm@gamma0.01"):
         s = DETECTORS[name]().fit(fd.reference, fd.calib).score(fd.X_eval)
         assert s.shape == (len(fd.eval_wafers),) and np.isfinite(s).all(), name
+
+
+def test_blockwise_scores_each_block_against_its_own_limit():
+    from fdc_copilot.data.features import BLOCK_WIDTH
+    from fdc_copilot.detect.combine import Blockwise
+    from fdc_copilot.detect.statistical import UnivariateZ
+
+    rng = np.random.default_rng(0)
+    n = BLOCK_WIDTH["ev"] + BLOCK_WIDTH["rfm"]
+    R = rng.normal(size=(80, n))
+    X = rng.normal(size=(4, n))
+    X[0, BLOCK_WIDTH["ev"] + 3] += 40  # an RFM-only excursion
+    for comb in ("gmean", "max"):
+        det = Blockwise("b", UnivariateZ, combine=comb).fit(R, R[:5])
+        bs = det.block_scores(X)
+        assert set(bs) == {"ev", "rfm"}
+        assert bs["rfm"][0] > 1 >= bs["ev"][0]
+        assert det.score(X)[0] > 1
+    with pytest.raises(ValueError):
+        Blockwise("b", UnivariateZ).fit(R[:, :10], R[:5, :10])

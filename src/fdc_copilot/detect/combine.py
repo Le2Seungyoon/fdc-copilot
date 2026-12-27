@@ -46,6 +46,40 @@ class SoftVote:
         return np.exp(np.tensordot(self.weights, np.array(logs), axes=1))
 
 
+class Blockwise:
+    """One copy of a detector per sensor block (EV, OES, RFM), combined on the ratio scale (H16).
+
+    Each block is scored against its own limit, so a block with many features cannot drown the
+    others the way it does when all blocks are concatenated (H15). The block layout is read from
+    the matrix width. `block_scores` gives the per-block ratios: which sensor group is out of
+    its normal range for a wafer.
+    """
+
+    def __init__(self, name: str, make: Callable[[], Detector], combine: str = "gmean"):
+        if combine not in ("gmean", "max"):
+            raise ValueError(f"combine must be gmean or max, got {combine!r}")
+        self.name = name
+        self.make = make
+        self.combine = combine
+
+    def fit(self, reference: np.ndarray, calib: np.ndarray) -> "Blockwise":
+        from fdc_copilot.data.features import block_slices, blocks_for_width
+
+        self.slices_ = block_slices(blocks_for_width(reference.shape[1]))
+        self.members_ = {b: self.make().fit(reference[:, s], calib[:, s]) for b, s in self.slices_.items()}
+        return self
+
+    def block_scores(self, X_eval: np.ndarray) -> dict[str, np.ndarray]:
+        X = np.atleast_2d(X_eval)
+        return {b: getattr(m, "ratio", m.score)(X[:, self.slices_[b]]) for b, m in self.members_.items()}
+
+    def score(self, X_eval: np.ndarray) -> np.ndarray:
+        s = np.array(list(self.block_scores(X_eval).values()))
+        if self.combine == "max":
+            return s.max(0)
+        return np.exp(np.log(np.maximum(s, 1e-12)).mean(0))
+
+
 class AdaptiveWindow:
     """Moving-window version of any detector, the same scheme as PCAAdaptive.
 

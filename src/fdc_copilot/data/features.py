@@ -56,3 +56,23 @@ def summary_matrix(ws: Sequence[Wafer], blocks: Sequence[str] = DEFAULT_BLOCKS) 
 def parse_blocks(spec: str) -> tuple[str, ...]:
     """'ev+oes+rfm' -> ('ev', 'oes', 'rfm')."""
     return tuple(spec.split("+"))
+
+
+BLOCK_WIDTH: dict[str, int] = {"ev": len(FEATURE_NAMES), "oes": 2 * 129, "rfm": 2 * 70}
+
+
+def block_slices(blocks: Sequence[str]) -> dict[str, slice]:
+    out, start = {}, 0
+    for b in blocks:
+        out[b] = slice(start, start + BLOCK_WIDTH[b])
+        start += BLOCK_WIDTH[b]
+    return out
+
+
+def blocks_for_width(n: int) -> tuple[str, ...]:
+    """Feature set of a summary matrix from its width (every EV-first combination has a distinct width)."""
+    for extra in ((), ("oes",), ("rfm",), ("oes", "rfm")):
+        blocks = ("ev", *extra)
+        if sum(BLOCK_WIDTH[b] for b in blocks) == n:
+            return blocks
+    raise ValueError(f"no feature set has {n} columns")
